@@ -1,6 +1,6 @@
 # Where the accuracy numbers come from
 
-Eighteen figures describe how well this pipeline measures a tree: DBH MAE,
+Twenty-one figures describe how well this pipeline measures a tree: DBH MAE,
 height MAE, volume MAPE and their spreads, biases and worst cases, over the 65
 destructively harvested trees of the Demol cohort. They are the project's whole
 accuracy claim. They appear in the proposal, both READMEs, `PROJECT_SPEC.md`,
@@ -90,6 +90,9 @@ data can prove the artefact matches reality.
 
 ## What changed in the figures
 
+**This section is about August 2026.** The figures moved again on 2 January 2027;
+see [the end of this document](#2-january-2027-a-new-circle-fit).
+
 Re-derived through the frozen protocol at HEAD:
 
 | field | published before | derived | |
@@ -177,9 +180,42 @@ protocol changes these numbers. The sequence is:
 python services/ml/scripts/derive_demol_evidence.py
 ```
 
-Then repin the manifest from the artefact — the hash and all eighteen fields —
+Then repin the manifest from the artefact — the hash and all twenty-one fields —
 and run `python scripts/sync_truth.py --write` to carry them into the
 documents. `sync_truth.py --check` will refuse anything typed by hand.
 
 Do not edit `core_demo_manifest.json` directly. That is what produced the
 figures this document exists to explain.
+
+## 2 January 2027: a new circle fit
+
+`qsm.measure_dbh` chooses and refuses circles differently from pipeline 0.5.1 on.
+Two independent audits had shown it reporting wrong diameters at full confidence;
+[DBH_SUPPORT.md](DBH_SUPPORT.md) has the rules and why. They were chosen on
+synthetic stems and committed before this cohort was run. Everything above
+describes the earlier fit, whose artefact is `docs/evidence/demol_65/result.json`
+at commit `be17325`.
+
+| field | earlier fit | now | |
+|---|---:|---:|---|
+| trees the product reports | 62 | **61** | |
+| `dbh_gate_applied_mae_cm`, those trees | 0.847 | **0.971** | worse |
+| `dbh_gate_applied_worst_abs_cm` | | **2.56** | |
+| `dbh_mae_cm`, all 65 forced | 0.898 | **1.262** | worse |
+| `dbh_bias_cm`, all 65 forced | −0.798 | **−0.635** | |
+| `dbh_worst_abs_cm`, all 65 forced | 3.95 | **19.10** | worse |
+| `volume_mape_pct`, all 65 forced | 11.52 | **12.71** | worse |
+| height | | | unchanged |
+
+On this cohort the new fit is a little worse, and that is the price, not a
+mistake in the running of it. These are clean scans taken from all sides, where
+the old habit of taking the circle with the most points did no harm.
+
+Nearly all of the change over 65 trees is one of them. FEXC-14 is 39.8 cm by
+tape; it read 35.8 and now reads 58.9. Its slice is too ragged for any circle,
+its fit quality is 0, and the product refuses it. The protocol measures all 65
+with the gate off, so it counts here. The published headline is now the gated
+figure, with the forced one beside it, as it already was for Cameroon.
+
+The other three refused trees are LXDC-04, PSYLB-12 and PSYLB-14. They read 0.6,
+1.8 and 1.3 cm low: accurate trees, lost.

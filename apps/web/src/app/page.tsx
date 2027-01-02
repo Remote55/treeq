@@ -59,7 +59,7 @@ const JOURNEY = [
     technical: [
       'วัดเส้นผ่านศูนย์กลางลำต้นที่ระดับ 1.3 เมตร',
       'คำนวณปริมาตรจากแบบจำลองทรงกระบอก QSM',
-      `ค่าคลาดเคลื่อนเฉลี่ย ${demol65.dbhMaeCm.toFixed(2)} ซม. จากต้นไม้เขตอบอุ่น 65 ต้น`,
+      `ค่าคลาดเคลื่อนเฉลี่ย ${demol65.dbhGateAppliedMaeCm.toFixed(2)} ซม. จากต้นไม้เขตอบอุ่น ${demol65.gatePassedTrees} ต้นที่ผ่านเกณฑ์คุณภาพการวัด`,
       // The tropical figure belongs beside the temperate one, not instead of
       // it: the cohorts answer different questions and both are quoted.
       `${cameroon61.dbhGateAppliedMaeCm.toFixed(2)} ซม. จากต้นไม้เขตร้อนที่โค่นและชั่งจริง ` +
@@ -556,8 +556,11 @@ useEffect(() => {
       <div className="h-full [&>*]:h-full">
         <EvidenceMetric
           label="ค่าคลาดเคลื่อนการวัดขนาดลำต้น · เขตอบอุ่น"
-          value={`${demol65.dbhMaeCm.toFixed(2)} ซม.`}
-          note="ทดสอบการวัดเส้นผ่านศูนย์กลางลำต้นกับต้นไม้จริงแยกเดี่ยวจำนวน 65 ต้น (เบลเยียม)"
+          value={`${demol65.dbhGateAppliedMaeCm.toFixed(2)} ซม.`}
+          note={
+            `ต้นไม้จริงแยกเดี่ยวจากเบลเยียม ${demol65.trees} ต้น ค่านี้มาจาก ${demol65.gatePassedTrees} ต้นที่ผ่านเกณฑ์คุณภาพการวัด ` +
+            `ถ้าบังคับให้ตอบทุกต้นจะเป็น ${demol65.dbhMaeCm.toFixed(2)} ซม.`
+          }
         />
       </div>
     </div>

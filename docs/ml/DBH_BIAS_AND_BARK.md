@@ -1,9 +1,15 @@
 # Why the pipeline reads stems small
 
-TreeQ measures DBH 0.80 cm low on average across the 65 Demol trees, and 50 of
-the 65 read low. That is a systematic error, not scatter, and carbon scales with
-roughly the square of diameter, so it goes straight into the number the product
-exists to produce.
+TreeQ measures DBH 0.93 cm low on average across the 61 Demol trees it reports,
+and 55 of the 61 read low. That is a systematic error, not scatter, and carbon
+scales with roughly the square of diameter, so it goes straight into the number
+the product exists to produce.
+
+**Revised on 2 January 2027**, when the circle fit changed (pipeline 0.5.1, see
+[DBH_SUPPORT.md](DBH_SUPPORT.md)). The bark table and the comparison with TreeQSM
+below were recomputed, on the trees the product reports instead of on all 65. The
+sections on point density and tree size still describe the earlier fit and all 65
+trees, which read 0.80 cm low.
 
 This documents what it is. Short version: **it is not a defect in this code, and
 it is not fixable by measuring better.** It is the difference between what a
@@ -58,10 +64,10 @@ how rough their bark is:
 
 | species | n | DBH bias | relative | MAE | implied AGB bias | bark |
 |---|---:|---:|---:|---:|---:|---|
-| *Pinus sylvestris* | 30 | −1.272 cm | −4.06% | 1.323 | −7.8% | thick, deeply fissured, plated |
-| *Larix decidua* | 5 | −0.605 cm | −2.33% | 0.672 | −4.5% | thick, scaly, fissured |
-| *Fraxinus excelsior* | 15 | −0.508 cm | −1.45% | 0.773 | −2.8% | moderately fissured |
-| *Fagus sylvatica* | 15 | −0.201 cm | −0.67% | 0.249 | −1.3% | thin, smooth, unfissured |
+| *Pinus sylvestris* | 28 | −1.523 cm | −5.09% | 1.524 | −9.6% | thick, deeply fissured, plated |
+| *Larix decidua* | 4 | −1.166 cm | −4.28% | 1.166 | −8.1% | thick, scaly, fissured |
+| *Fraxinus excelsior* | 14 | −0.376 cm | −1.32% | 0.534 | −2.5% | moderately fissured |
+| *Fagus sylvatica* | 15 | −0.272 cm | −0.91% | 0.293 | −1.8% | thin, smooth, unfissured |
 
 The AGB column applies Chave 2014, where biomass goes as `(ρD²H)^0.976` and so
 as `D^1.952`.
@@ -82,32 +88,44 @@ structure modelling, run by different people on the same point clouds and
 checked against the same tape. If the under-read were a flaw in this
 repository's circle fit, that column would not show it.
 
-It shows it, in the same order, slightly larger:
+It shows it, in the same order and at nearly the same size:
 
 | species | TreeQSM v2.3 | TreeQ |
 |---|---:|---:|
-| *Pinus sylvestris* | −4.40% | −4.06% |
-| *Larix decidua* | −4.17% | −2.33% |
-| *Fraxinus excelsior* | −2.56% | −1.45% |
-| *Fagus sylvatica* | −0.49% | −0.67% |
-| **all 65** | **−3.05%** | **−2.54%** |
+| *Pinus sylvestris* | −4.50% | −5.09% |
+| *Larix decidua* | −3.98% | −4.28% |
+| *Fraxinus excelsior* | −1.28% | −1.32% |
+| *Fagus sylvatica* | −0.49% | −0.91% |
+| **the 61 reported trees** | **−2.74%** | **−3.14%** |
 
-Per-tree, the two implementations' errors correlate at +0.78 and their
-predictions at +0.994. They are wrong on the same trees, by similar amounts, in
+Per-tree, the two implementations' errors correlate at +0.84 and their
+predictions at +0.998. They are wrong on the same trees, by similar amounts, in
 the same direction. That is what a property of the data looks like, and not what
 a bug looks like.
 
 ### Head to head
 
-Same 65 trees, same taped ground truth:
+Same trees, same taped ground truth:
 
-| | MAE | bias | RMSE | worst |
-|---|---:|---:|---:|---:|
-| TreeQSM v2.3 (Demol et al.) | 1.095 cm | −0.961 cm | 1.593 | 8.17 cm |
-| **TreeQ** | **0.898 cm** | **−0.798 cm** | **1.211** | **3.95 cm** |
+| | trees | MAE | bias | RMSE | worst |
+|---|---:|---:|---:|---:|---:|
+| TreeQSM v2.3 (Demol et al.) | 61 | 0.977 cm | −0.835 cm | 1.238 | 2.51 cm |
+| **TreeQ** | 61 | **0.971 cm** | **−0.929 cm** | **1.257** | **2.56 cm** |
+| TreeQSM v2.3, all trees | 65 | 1.095 cm | −0.961 cm | 1.593 | 8.17 cm |
+| TreeQ, refused readings included | 65 | 1.262 cm | −0.635 cm | 2.679 | 19.10 cm |
 
-TreeQ is closer to the tape on 42 of the 65 trees and better on every summary
-statistic here.
+On the trees TreeQ reports the two are equally far from the tape, and TreeQ is
+the closer one on 27 of 61. Over all 65 it is worse, because of one tree,
+FEXC-14: taped at 39.8 cm, it reads 58.9, and is refused.
+
+**This used to say TreeQ was better on every statistic** (0.898 cm against 1.095
+over 65 trees). That was true of the earlier fit and was partly luck. That fit
+kept the circle holding the most points, which leaned outward: on the 28 pines
+it sat 0.12 cm wider than TreeQSM on average (median 0.15), in the direction of
+the tape. The present fit takes the circle closest to the points and sits
+0.13 cm narrower on average (median 0.04). Over all 61 trees the two methods are
+0.31 cm apart, from 0.38 before. TreeQ agrees better with the reference method
+and no longer gains from leaning.
 
 This is not a controlled A/B — their number comes from their own TreeQSM v2.3
 run at settings this repository cannot reproduce, and the dataset ships the
@@ -129,11 +147,11 @@ about density.
 
 What does follow:
 
-- **The headline MAE describes a mixture, not a tree.** 0.898 cm is 1.32 cm for
-  pine and 0.25 cm for beech. Any single accuracy figure for this pipeline is
+- **The headline MAE describes a mixture, not a tree.** 0.97 cm is 1.52 cm for
+  pine and 0.29 cm for beech. Any single accuracy figure for this pipeline is
   a statement about the species mix it was measured on.
 - **The direction is known and one-sided.** TLS DBH reads low against tape, by
-  something between roughly 0.5% and 4% here. Carbon estimates carry that
+  something between roughly 1% and 5% here. Carbon estimates carry that
   through at nearly twice the rate. An uncertainty band that is symmetric about
   the estimate is misdescribing this.
 - **Validating on Thai species needs Thai trees.** Nothing in this cohort

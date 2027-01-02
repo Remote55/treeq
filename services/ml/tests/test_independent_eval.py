@@ -1037,6 +1037,9 @@ def test_default_pipeline_file_and_tlsep_default_are_unchanged():
       ground. Scores on the 66 development plots: the same trees.
 
       Written before the cohorts or the exam plots were run with it.
+      They were run with it at d9484bf and did not move: 61 Demol trees at
+      0.971 cm, 27 Cameroon trees at 1.257, and five diameters on the exam
+      plots. So the second round bought safety on stems these sets do not hold.
     """
     from pipeline import (
         allometric,

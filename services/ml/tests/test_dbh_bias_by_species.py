@@ -1,14 +1,14 @@
 """The DBH under-read is bark, and these tests say so in a way that can fail.
 
-TreeQ reads stems 0.80 cm small on average over the 65 Demol trees. That is
-systematic -- 50 of 65 read low -- and carbon goes as roughly the square of
-diameter, so it is the most consequential known error in the product.
+TreeQ reads stems 0.93 cm small on average over the 61 Demol trees it reports.
+That is systematic -- 55 of 61 read low -- and carbon goes as roughly the square
+of diameter, so it is the most consequential known error in the product.
 
 `docs/ml/DBH_BIAS_AND_BARK.md` establishes what it is: not point density (ten
 times the points does not move it), not tree size (within a species the
 correlation has no consistent sign), but bark. Sorted by error the four species
 come out in exactly the order of how deeply fissured they are, and the cohort
-authors' own published QSM shows the same ordering slightly larger.
+authors' own published QSM shows the same ordering at nearly the same size.
 
 Two things are pinned here.
 
@@ -61,7 +61,10 @@ def _species(tree_id: str) -> str:
 
 @pytest.fixture(scope="module")
 def per_tree() -> list[dict[str, float]]:
-    return json.loads(ARTEFACT.read_text(encoding="utf-8"))["per_tree"]
+    """The trees the product reports. A refused reading says nothing about bark."""
+    artefact = json.loads(ARTEFACT.read_text(encoding="utf-8"))
+    gate = artefact["gate"]["min_dbh_fit_quality"]
+    return [row for row in artefact["per_tree"] if row["fit_quality"] >= gate]
 
 
 @pytest.fixture(scope="module")
@@ -103,19 +106,19 @@ class TestTheUnderReadIsStructuredBySpecies:
         )
 
     def test_smooth_bark_is_several_times_better_than_rough(self, relative_bias):
-        """Beech against pine. 0.67% against 4.06% when this was written -- the
+        """Beech against pine. 0.91% against 5.09% when this was written -- the
         gap is the effect, and a threshold well inside it catches the effect
         weakening without failing on ordinary movement."""
         ratio = relative_bias["PSYL"] / relative_bias["FSYL"]
 
         assert ratio > 3.0, (
-            f"pine is now only {ratio:.1f}x worse than beech (was 6.1x). Either "
+            f"pine is now only {ratio:.1f}x worse than beech (was 5.6x). Either "
             "the fit improved on rough bark or the cohort changed"
         )
 
     def test_the_headline_figure_describes_a_mixture_not_a_tree(self, per_tree):
-        """0.898 cm is the number the proposal quotes. It is 1.32 cm for pine
-        and 0.25 cm for beech, and no tree in the cohort is the average."""
+        """0.97 cm is the average. It is 1.52 cm for pine and 0.29 cm for beech,
+        and no tree in the cohort is the average."""
         error = {}
         for row in per_tree:
             error.setdefault(_species(row["tree_id"]), []).append(
@@ -177,7 +180,7 @@ class TestAnIndependentImplementationReadsLowToo:
         )
 
     def test_the_two_implementations_fail_on_the_same_trees(self, per_tree):
-        """+0.78 when this was written. Independent code, same clouds, same
+        """+0.84 when this was written. Independent code, same clouds, same
         tape: agreement this strong is a property of the data, not of either
         implementation."""
         reference = self._reference()
@@ -195,8 +198,8 @@ class TestAnIndependentImplementationReadsLowToo:
             "would point back at the algorithm rather than the bark"
         )
 
-    def test_this_pipeline_is_no_worse_than_the_published_reference(self, per_tree):
-        """0.898 cm against 1.095 cm, closer on 42 of 65 trees.
+    def test_this_pipeline_is_level_with_the_published_reference(self, per_tree):
+        """0.971 cm against 0.977 cm, closer on 27 of 61 trees.
 
         Not a matched experiment -- their figure comes from their own processing
         at settings this repository cannot reproduce. It is the number a reader
@@ -208,9 +211,9 @@ class TestAnIndependentImplementationReadsLowToo:
             np.mean([abs(reference[r["tree_id"]] - r["gt_dbh_cm"]) for r in per_tree])
         )
 
-        assert ours <= theirs, (
-            f"TreeQ DBH MAE {ours:.3f} cm is now worse than the reference "
-            f"{theirs:.3f} cm -- docs/ml/DBH_BIAS_AND_BARK.md claims otherwise"
+        assert ours == pytest.approx(theirs, abs=0.05), (
+            f"TreeQ DBH MAE {ours:.3f} cm against the reference {theirs:.3f} cm "
+            "-- docs/ml/DBH_BIAS_AND_BARK.md says they are equally close"
         )
 
 

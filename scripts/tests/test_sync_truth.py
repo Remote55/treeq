@@ -8,7 +8,6 @@ import re
 from pathlib import Path
 
 import pytest
-
 from scripts.sync_truth import (
     CAMEROON_PUBLISHED_FIELDS,
     CAMEROON_RESULT_PATH,
@@ -587,6 +586,9 @@ def test_generated_outputs_contain_exact_truth(tmp_path: Path):
     assert "woodIoU: 0.418" in typescript
     assert "leafIoU: 0.808" in typescript
     assert f"dbhMaeCm: {DEMOL_METRICS['dbh_mae_cm']}" in typescript
+    gated = DEMOL_METRICS["dbh_gate_applied_mae_cm"]
+    assert f"dbhGateAppliedMaeCm: {gated}" in typescript
+    assert f"gatePassedTrees: {DEMOL_METRICS['gate_passed_trees']}" in typescript
     assert "PointNet++" in matrix
     assert "Experimental" in matrix
     assert "Species classification" in matrix
@@ -830,9 +832,10 @@ def test_current_claim_documents_share_exact_evidence():
         "0.808",
         "0.613",
         "0.831",
-        "0.898318",
+        "1.261823",
+        "0.970622",
         "0.543323",
-        "11.520556",
+        "12.709844",
     ):
         assert exact in combined
 

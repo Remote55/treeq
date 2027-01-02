@@ -2,7 +2,7 @@
  "schema_version": "1",
  "protocol": "docs/ml/PLOT_EVALUATION_PROTOCOL.md",
  "dataset_sha256": "216fc5feb500ef81c122de4771c853c304c2b501c1a9f5c09b208fadee0ba179",
- "evaluated_commit": "a8bb420a0d673e02f93f7e712d291a686119896d",
+ "evaluated_commit": "d9484bf1a78039320916c62758c1c8f8b01a6bd8",
  "pipeline_dirty": false,
  "metrics": {
   "ground": {
@@ -223,10 +223,10 @@
    }
   },
   "reported": {
-   "trees_given_a_diameter": 14,
-   "of_which_match_one_reference_tree": 14,
+   "trees_given_a_diameter": 5,
+   "of_which_match_one_reference_tree": 5,
    "share": 1.0,
-   "trees_excluded": 1219
+   "trees_excluded": 1228
   }
  },
  "plots": [
@@ -6037,6 +6037,7 @@
    ],
    "reported_trees": 0,
    "reported_trees_matching_one_reference": 0,
+   "reported_diameters_cm": {},
    "excluded_trees": 130
   },
   {
@@ -6361,6 +6362,7 @@
    ],
    "reported_trees": 0,
    "reported_trees_matching_one_reference": 0,
+   "reported_diameters_cm": {},
    "excluded_trees": 20
   },
   {
@@ -7225,6 +7227,7 @@
    ],
    "reported_trees": 0,
    "reported_trees_matching_one_reference": 0,
+   "reported_diameters_cm": {},
    "excluded_trees": 37
   },
   {
@@ -8777,9 +8780,10 @@
      "leaf_and_leaf": 164
     }
    ],
-   "reported_trees": 1,
-   "reported_trees_matching_one_reference": 1,
-   "excluded_trees": 67
+   "reported_trees": 0,
+   "reported_trees_matching_one_reference": 0,
+   "reported_diameters_cm": {},
+   "excluded_trees": 68
   },
   {
    "file": "NIBIO2_NIBIO2_plot1_annotated_test.ply",
@@ -9671,9 +9675,10 @@
      "leaf_and_leaf": 0
     }
    ],
-   "reported_trees": 1,
-   "reported_trees_matching_one_reference": 1,
-   "excluded_trees": 53
+   "reported_trees": 0,
+   "reported_trees_matching_one_reference": 0,
+   "reported_diameters_cm": {},
+   "excluded_trees": 54
   },
   {
    "file": "NIBIO2_NIBIO2_plot27_annotated_test.ply",
@@ -10582,6 +10587,7 @@
    ],
    "reported_trees": 0,
    "reported_trees_matching_one_reference": 0,
+   "reported_diameters_cm": {},
    "excluded_trees": 49
   },
   {
@@ -11414,9 +11420,10 @@
      "leaf_and_leaf": 326
     }
    ],
-   "reported_trees": 1,
-   "reported_trees_matching_one_reference": 1,
-   "excluded_trees": 48
+   "reported_trees": 0,
+   "reported_trees_matching_one_reference": 0,
+   "reported_diameters_cm": {},
+   "excluded_trees": 49
   },
   {
    "file": "NIBIO2_NIBIO2_plot34_annotated_test.ply",
@@ -12263,9 +12270,10 @@
      "leaf_and_leaf": 0
     }
    ],
-   "reported_trees": 1,
-   "reported_trees_matching_one_reference": 1,
-   "excluded_trees": 47
+   "reported_trees": 0,
+   "reported_trees_matching_one_reference": 0,
+   "reported_diameters_cm": {},
+   "excluded_trees": 48
   },
   {
    "file": "NIBIO2_NIBIO2_plot35_annotated_test.ply",
@@ -13196,6 +13204,7 @@
    ],
    "reported_trees": 0,
    "reported_trees_matching_one_reference": 0,
+   "reported_diameters_cm": {},
    "excluded_trees": 65
   },
   {
@@ -14585,6 +14594,7 @@
    ],
    "reported_trees": 0,
    "reported_trees_matching_one_reference": 0,
+   "reported_diameters_cm": {},
    "excluded_trees": 81
   },
   {
@@ -15027,9 +15037,10 @@
      "leaf_and_leaf": 26
     }
    ],
-   "reported_trees": 1,
-   "reported_trees_matching_one_reference": 1,
-   "excluded_trees": 28
+   "reported_trees": 0,
+   "reported_trees_matching_one_reference": 0,
+   "reported_diameters_cm": {},
+   "excluded_trees": 29
   },
   {
    "file": "NIBIO2_NIBIO2_plot49_annotated_test.ply",
@@ -15743,6 +15754,7 @@
    ],
    "reported_trees": 0,
    "reported_trees_matching_one_reference": 0,
+   "reported_diameters_cm": {},
    "excluded_trees": 43
   },
   {
@@ -16502,6 +16514,7 @@
    ],
    "reported_trees": 0,
    "reported_trees_matching_one_reference": 0,
+   "reported_diameters_cm": {},
    "excluded_trees": 47
   },
   {
@@ -16974,9 +16987,10 @@
      "leaf_and_leaf": 104
     }
    ],
-   "reported_trees": 1,
-   "reported_trees_matching_one_reference": 1,
-   "excluded_trees": 41
+   "reported_trees": 0,
+   "reported_trees_matching_one_reference": 0,
+   "reported_diameters_cm": {},
+   "excluded_trees": 42
   },
   {
    "file": "NIBIO2_NIBIO2_plot58_annotated_test.ply",
@@ -17778,9 +17792,10 @@
      "leaf_and_leaf": 506
     }
    ],
-   "reported_trees": 1,
-   "reported_trees_matching_one_reference": 1,
-   "excluded_trees": 45
+   "reported_trees": 0,
+   "reported_trees_matching_one_reference": 0,
+   "reported_diameters_cm": {},
+   "excluded_trees": 46
   },
   {
    "file": "NIBIO2_NIBIO2_plot60_annotated_test.ply",
@@ -18719,6 +18734,7 @@
    ],
    "reported_trees": 0,
    "reported_trees_matching_one_reference": 0,
+   "reported_diameters_cm": {},
    "excluded_trees": 52
   },
   {
@@ -19268,6 +19284,7 @@
    ],
    "reported_trees": 0,
    "reported_trees_matching_one_reference": 0,
+   "reported_diameters_cm": {},
    "excluded_trees": 30
   },
   {
@@ -19635,9 +19652,16 @@
      "leaf_and_leaf": 393
     }
    ],
-   "reported_trees": 7,
-   "reported_trees_matching_one_reference": 7,
-   "excluded_trees": 11
+   "reported_trees": 5,
+   "reported_trees_matching_one_reference": 5,
+   "reported_diameters_cm": {
+    "1": 25.65,
+    "4": 22.4,
+    "5": 22.41,
+    "8": 15.48,
+    "13": 18.76
+   },
+   "excluded_trees": 13
   },
   {
    "file": "NIBIO_NIBIO_plot_17_annotated_test.ply",
@@ -20111,6 +20135,7 @@
    ],
    "reported_trees": 0,
    "reported_trees_matching_one_reference": 0,
+   "reported_diameters_cm": {},
    "excluded_trees": 31
   },
   {
@@ -20540,6 +20565,7 @@
    ],
    "reported_trees": 0,
    "reported_trees_matching_one_reference": 0,
+   "reported_diameters_cm": {},
    "excluded_trees": 27
   },
   {
@@ -21119,6 +21145,7 @@
    ],
    "reported_trees": 0,
    "reported_trees_matching_one_reference": 0,
+   "reported_diameters_cm": {},
    "excluded_trees": 32
   },
   {
@@ -21443,6 +21470,7 @@
    ],
    "reported_trees": 0,
    "reported_trees_matching_one_reference": 0,
+   "reported_diameters_cm": {},
    "excluded_trees": 21
   },
   {
@@ -21887,6 +21915,7 @@
    ],
    "reported_trees": 0,
    "reported_trees_matching_one_reference": 0,
+   "reported_diameters_cm": {},
    "excluded_trees": 30
   },
   {
@@ -22196,6 +22225,7 @@
    ],
    "reported_trees": 0,
    "reported_trees_matching_one_reference": 0,
+   "reported_diameters_cm": {},
    "excluded_trees": 26
   },
   {
@@ -23180,6 +23210,7 @@
    ],
    "reported_trees": 0,
    "reported_trees_matching_one_reference": 0,
+   "reported_diameters_cm": {},
    "excluded_trees": 63
   },
   {
@@ -23579,6 +23610,7 @@
    ],
    "reported_trees": 0,
    "reported_trees_matching_one_reference": 0,
+   "reported_diameters_cm": {},
    "excluded_trees": 24
   },
   {
@@ -23873,6 +23905,7 @@
    ],
    "reported_trees": 0,
    "reported_trees_matching_one_reference": 0,
+   "reported_diameters_cm": {},
    "excluded_trees": 18
   },
   {
@@ -24422,6 +24455,7 @@
    ],
    "reported_trees": 0,
    "reported_trees_matching_one_reference": 0,
+   "reported_diameters_cm": {},
    "excluded_trees": 42
   },
   {
@@ -24806,6 +24840,7 @@
    ],
    "reported_trees": 0,
    "reported_trees_matching_one_reference": 0,
+   "reported_diameters_cm": {},
    "excluded_trees": 11
   }
  ]

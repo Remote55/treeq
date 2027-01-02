@@ -88,7 +88,7 @@ describe('Landing evidence contract', () => {
     expect(markup).not.toMatch(/PointNet\+\+[^<]*Default/);
   });
 
-  // The accuracy panel showed one diameter error: 0.90 cm, from 65 isolated
+  // The accuracy panel once showed one diameter error: 0.90 cm, from 65 isolated
   // trees in Belgium. That number is true and it is not the one this product
   // is about. TreeQ is aimed at tropical forest; the tropical cohort has been
   // measured — 61 trees felled and weighed in Cameroon — and the panel had no
@@ -104,9 +104,11 @@ describe('Landing evidence contract', () => {
       const markup = renderToStaticMarkup(<HomePage />);
 
       expect(markup).toContain(cameroon.dbhGateAppliedMaeCm.toFixed(2));
-      expect(markup).toContain(
-        CORE_DEMO_EVIDENCE.validation.demol65.dbhMaeCm.toFixed(2),
-      );
+      const temperate = CORE_DEMO_EVIDENCE.validation.demol65;
+      expect(markup).toContain(temperate.dbhGateAppliedMaeCm.toFixed(2));
+      expect(markup).toContain(`${temperate.gatePassedTrees} ต้นที่ผ่านเกณฑ์`);
+      // Both, as for the tropical cohort: the trees it answers for, and all of them.
+      expect(markup).toContain(temperate.dbhMaeCm.toFixed(2));
     });
 
     it('says how many trees the gate refused', () => {
@@ -128,7 +130,9 @@ describe('Landing evidence contract', () => {
       const markup = renderToStaticMarkup(<HomePage />);
 
       // The ungated mean error is cohort-specific, not an upper error bound.
-      expect(markup).not.toContain('1.37 ซม. จากต้นไม้ 60');
+      expect(markup).not.toContain(
+        `${cameroon.dbhGateAppliedMaeCm.toFixed(2)} ซม. จากต้นไม้ ${cameroon.treesMeasured}`,
+      );
     });
 
     it('distinguishes the cohort, measurable subset and ungated mean without inventing refusal causes', () => {

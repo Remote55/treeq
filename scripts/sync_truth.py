@@ -63,6 +63,9 @@ DEMOL_PUBLISHED_FIELDS = (
     "dbh_within_10_pct",
     "dbh_worst_pct",
     "dbh_worst_abs_cm",
+    "gate_passed_trees",
+    "dbh_gate_applied_mae_cm",
+    "dbh_gate_applied_worst_abs_cm",
     "height_mae_m",
     "height_rmse_m",
     "height_bias_m",
@@ -188,6 +191,7 @@ def published_figure_values(manifest: dict[str, Any]) -> frozenset[float]:
     demol = manifest["validation"]["demol_65"]
     values = {
         float(demol["dbh_mae_cm"]),
+        float(demol["dbh_gate_applied_mae_cm"]),
         float(demol["height_mae_m"]),
         float(demol["volume_mape_pct"]),
     }
@@ -630,7 +634,10 @@ def render_typescript(manifest: dict[str, Any]) -> str:
             f"      accuracy: {wan['accuracy']},",
             "    },",
             "    demol65: {",
+            f"      trees: {demol['trees']},",
             f"      dbhMaeCm: {demol['dbh_mae_cm']},",
+            f"      dbhGateAppliedMaeCm: {demol['dbh_gate_applied_mae_cm']},",
+            f"      gatePassedTrees: {demol['gate_passed_trees']},",
             f"      volumeMapePct: {demol['volume_mape_pct']},",
             "    },",
             # The tropical cohort, and the three numbers that have to travel
@@ -721,9 +728,11 @@ def render_truth_block(manifest: dict[str, Any]) -> str:
                 f"accuracy `{wan['accuracy']}`. The held-out loader was also used for best-epoch selection."
             ),
             (
-                f"- Demol isolated-tree validation (65 trees): DBH MAE "
-                f"`{demol['dbh_mae_cm']} cm`; Volume MAPE "
-                f"`{demol['volume_mape_pct']}%`. This is not an eight-stage or carbon validation."
+                f"- Demol isolated-tree validation ({demol['trees']} trees): DBH MAE "
+                f"`{demol['dbh_gate_applied_mae_cm']} cm` over the "
+                f"`{demol['gate_passed_trees']}` trees the shipped gate passes; ungated DBH MAE "
+                f"`{demol['dbh_mae_cm']} cm` and Volume MAPE `{demol['volume_mape_pct']}%` over "
+                f"all `{demol['trees']}`. This is not an eight-stage or carbon validation."
             ),
             (
                 f"- Cameroon destructive tropical validation "

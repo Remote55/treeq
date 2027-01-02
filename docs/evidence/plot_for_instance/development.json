@@ -441,16 +441,16 @@
    }
   },
   "before, ground filter": {
-   "mean_f1": 0.2052,
+   "mean_f1": 0.2045,
    "lowest_f1": 0.0366,
    "highest_f1": 0.7111,
    "pooled": {
     "reference_trees": 4335,
-    "segments": 700,
-    "matched": 310,
-    "precision": 0.4429,
-    "recall": 0.0715,
-    "f1": 0.1231
+    "segments": 701,
+    "matched": 309,
+    "precision": 0.4408,
+    "recall": 0.0713,
+    "f1": 0.1227
    },
    "by_collection": {
     "BlueCat": {
@@ -519,11 +519,11 @@
     },
     "Yuchen": {
      "reference_trees": 252,
-     "segments": 72,
-     "matched": 26,
-     "precision": 0.3611,
-     "recall": 0.1032,
-     "f1": 0.1605
+     "segments": 73,
+     "matched": 25,
+     "precision": 0.3425,
+     "recall": 0.0992,
+     "f1": 0.1538
     }
    }
   },
@@ -620,11 +620,11 @@
    "highest_f1": 0.8889,
    "pooled": {
     "reference_trees": 4335,
-    "segments": 2091,
+    "segments": 2093,
     "matched": 977,
-    "precision": 0.4672,
+    "precision": 0.4668,
     "recall": 0.2254,
-    "f1": 0.3041
+    "f1": 0.304
    },
    "by_collection": {
     "BlueCat": {
@@ -693,11 +693,11 @@
     },
     "Yuchen": {
      "reference_trees": 252,
-     "segments": 362,
+     "segments": 364,
      "matched": 18,
-     "precision": 0.0497,
+     "precision": 0.0495,
      "recall": 0.0714,
-     "f1": 0.0586
+     "f1": 0.0584
     }
    }
   },
@@ -707,11 +707,11 @@
    "highest_f1": 0.931,
    "pooled": {
     "reference_trees": 4335,
-    "segments": 2397,
+    "segments": 2393,
     "matched": 1112,
-    "precision": 0.4639,
+    "precision": 0.4647,
     "recall": 0.2565,
-    "f1": 0.3304
+    "f1": 0.3306
    },
    "by_collection": {
     "BlueCat": {
@@ -780,11 +780,11 @@
     },
     "Yuchen": {
      "reference_trees": 252,
-     "segments": 428,
+     "segments": 424,
      "matched": 15,
-     "precision": 0.035,
+     "precision": 0.0354,
      "recall": 0.0595,
-     "f1": 0.0441
+     "f1": 0.0444
     }
    }
   },
@@ -876,16 +876,16 @@
    }
   },
   "watershed 1 m + 5% of height": {
-   "mean_f1": 0.3267,
+   "mean_f1": 0.3266,
    "lowest_f1": 0.0875,
    "highest_f1": 0.7917,
    "pooled": {
     "reference_trees": 4335,
-    "segments": 1232,
+    "segments": 1234,
     "matched": 737,
-    "precision": 0.5982,
+    "precision": 0.5972,
     "recall": 0.17,
-    "f1": 0.2648
+    "f1": 0.2647
    },
    "by_collection": {
     "BlueCat": {
@@ -954,11 +954,11 @@
     },
     "Yuchen": {
      "reference_trees": 252,
-     "segments": 97,
+     "segments": 99,
      "matched": 25,
-     "precision": 0.2577,
+     "precision": 0.2525,
      "recall": 0.0992,
-     "f1": 0.1433
+     "f1": 0.1425
     }
    }
   },
@@ -1137,16 +1137,16 @@
    }
   },
   "prominence 0.15": {
-   "mean_f1": 0.6185,
+   "mean_f1": 0.6088,
    "lowest_f1": 0.2262,
    "highest_f1": 1.0,
    "pooled": {
     "reference_trees": 4335,
-    "segments": 4049,
-    "matched": 2460,
-    "precision": 0.6076,
-    "recall": 0.5675,
-    "f1": 0.5868
+    "segments": 3984,
+    "matched": 2434,
+    "precision": 0.6109,
+    "recall": 0.5615,
+    "f1": 0.5852
    },
    "by_collection": {
     "BlueCat": {
@@ -1215,11 +1215,11 @@
     },
     "Yuchen": {
      "reference_trees": 252,
-     "segments": 139,
-     "matched": 71,
-     "precision": 0.5108,
-     "recall": 0.2817,
-     "f1": 0.3632
+     "segments": 74,
+     "matched": 45,
+     "precision": 0.6081,
+     "recall": 0.1786,
+     "f1": 0.2761
     }
    }
   },
@@ -1485,16 +1485,16 @@
    }
   },
   "stem radius 0.4 m": {
-   "mean_f1": 0.6188,
+   "mean_f1": 0.6286,
    "lowest_f1": 0.2119,
    "highest_f1": 1.0,
    "pooled": {
     "reference_trees": 4335,
-    "segments": 3426,
-    "matched": 2315,
-    "precision": 0.6757,
-    "recall": 0.534,
-    "f1": 0.5966
+    "segments": 3491,
+    "matched": 2341,
+    "precision": 0.6706,
+    "recall": 0.54,
+    "f1": 0.5983
    },
    "by_collection": {
     "BlueCat": {
@@ -1563,25 +1563,25 @@
     },
     "Yuchen": {
      "reference_trees": 252,
-     "segments": 73,
-     "matched": 44,
-     "precision": 0.6027,
-     "recall": 0.1746,
-     "f1": 0.2708
+     "segments": 138,
+     "matched": 70,
+     "precision": 0.5072,
+     "recall": 0.2778,
+     "f1": 0.359
     }
    }
   },
   "stem band to 4 m": {
-   "mean_f1": 0.6245,
+   "mean_f1": 0.6146,
    "lowest_f1": 0.2325,
    "highest_f1": 1.0,
    "pooled": {
     "reference_trees": 4335,
-    "segments": 3743,
-    "matched": 2363,
-    "precision": 0.6313,
-    "recall": 0.5451,
-    "f1": 0.585
+    "segments": 3678,
+    "matched": 2337,
+    "precision": 0.6354,
+    "recall": 0.5391,
+    "f1": 0.5833
    },
    "by_collection": {
     "BlueCat": {
@@ -1650,11 +1650,11 @@
     },
     "Yuchen": {
      "reference_trees": 252,
-     "segments": 137,
-     "matched": 69,
-     "precision": 0.5036,
-     "recall": 0.2738,
-     "f1": 0.3548
+     "segments": 72,
+     "matched": 43,
+     "precision": 0.5972,
+     "recall": 0.1706,
+     "f1": 0.2654
     }
    }
   },
@@ -2094,16 +2094,16 @@
    }
   },
   "top radius 1 m + 5%": {
-   "mean_f1": 0.624,
+   "mean_f1": 0.6239,
    "lowest_f1": 0.2018,
    "highest_f1": 1.0,
    "pooled": {
     "reference_trees": 4335,
-    "segments": 3647,
+    "segments": 3650,
     "matched": 2354,
-    "precision": 0.6455,
+    "precision": 0.6449,
     "recall": 0.543,
-    "f1": 0.5898
+    "f1": 0.5896
    },
    "by_collection": {
     "BlueCat": {
@@ -2172,11 +2172,11 @@
     },
     "Yuchen": {
      "reference_trees": 252,
-     "segments": 410,
+     "segments": 413,
      "matched": 87,
-     "precision": 0.2122,
+     "precision": 0.2107,
      "recall": 0.3452,
-     "f1": 0.2628
+     "f1": 0.2617
     }
    }
   },
@@ -2431,7 +2431,7 @@
     "tree_points_over_1m_off": 0.006
    },
    "Yuchen": {
-    "ground_iou": 0.8506,
+    "ground_iou": 0.8485,
     "tree_points_over_1m_off": 0.0447
    }
   }
