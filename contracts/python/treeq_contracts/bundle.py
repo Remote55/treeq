@@ -2,6 +2,7 @@
 
 import hashlib
 import struct
+from itertools import pairwise
 from typing import Any, Literal, Self
 
 from pydantic import model_validator
@@ -45,7 +46,7 @@ class RunBundle(ContractModel):
             or not isinstance(indices, list)
             or len(indices) != len(labels)
             or any(type(v) is not int or not 0 <= v < lineage.source_points for v in indices)
-            or any(a >= b for a, b in zip(indices, indices[1:], strict=False))
+            or any(a >= b for a, b in pairwise(indices))
         ):
             raise ValueError("Invalid snapshot labels/mapping")
         segmentation = snapshot["segmentation"]

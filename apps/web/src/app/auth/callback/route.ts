@@ -6,20 +6,20 @@
  * confirmation link in their email. We exchange the code for a session.
  */
 
+import { safeRedirectPath } from '@/lib/safe-redirect';
 import { createClient } from '@/lib/supabase-server';
-import { safeReturnPath } from '@/lib/safe-return-path';
 import { NextResponse, type NextRequest } from 'next/server';
 
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get('code');
-  const next = safeReturnPath(searchParams.get('next'));
+  const next = safeRedirectPath(searchParams.get('next'));
 
   if (code) {
     const supabase = createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
-      return NextResponse.redirect(new URL(next, origin));
+      return NextResponse.redirect(`${origin}${next}`);
     }
   }
 

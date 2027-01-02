@@ -1,39 +1,23 @@
 ---
-name: Bug Report
-about: รายงานปัญหา/บั๊กที่พบ
-title: '[BUG] '
+name: แจ้งบั๊ก
+about: เจออะไรพัง หรือตัวเลขดูไม่ถูก
+title: ''
 labels: bug
 assignees: ''
 ---
 
-## Describe the Bug
-<!-- คำอธิบายชัดเจน กระชับ -->
+**ทำอะไรอยู่**
 
-## To Reproduce
-ขั้นตอนการทำซ้ำ:
-1. ไปที่ '...'
-2. คลิก '....'
-3. เห็นปัญหา '....'
 
-## Expected Behavior
-<!-- คาดหวังอะไร -->
+**เกิดอะไรขึ้น แล้วควรเป็นแบบไหน**
 
-## Actual Behavior
-<!-- เกิดอะไรขึ้นจริง -->
 
-## Screenshots
-<!-- ถ้ามี -->
+**ไฟล์ที่ใช้**
+<!-- .las .laz หรือ .ply ขนาดเท่าไร ถ้าเป็นหน้าเว็บบอกเบราว์เซอร์แทน -->
 
-## Environment
-- **App:** [Web / Mobile / API / ML]
-- **OS:** [e.g. Windows 11, macOS 14, Android 13]
-- **Browser:** [e.g. Chrome 124] (ถ้าเป็น Web)
-- **Version:** [e.g. v0.1.0]
 
-## Additional Context
-<!-- ข้อมูลเพิ่มเติม -->
+**log หรือข้อความ error**
 
-## Logs
-```
-<!-- paste logs here -->
+```text
+
 ```

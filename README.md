@@ -1,144 +1,105 @@
-<div align="center">
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/readme/hero-still.webp">
+  <img src="assets/readme/hero.webp" width="100%" alt="TreeQ แปลงยางพาราจากสแกนเลเซอร์สามมิติ หมุนช้าๆ">
+</picture>
 
-# TreeQ Carbon Platform
+# TreeQ
 
-### ประเมินชีวมวล คาร์บอน และ CO₂e ของต้นไม้จาก 3D point cloud พร้อมหลักฐานที่ตรวจสอบย้อนกลับได้
+เอาไฟล์สแกนเลเซอร์ของป่า (`.las` `.laz` `.ply`) มาแยกเป็นรายต้น วัดลำต้นกับความสูง แล้วประมาณว่าแต่ละต้นหนักเท่าไรและเก็บคาร์บอนไว้แค่ไหน ผลที่ได้มี hash ของไฟล์ต้นทางกับเลข commit ติดไปด้วย เผื่อต้องย้อนดูว่าตัวเลขมาจากไหน
 
-<em>Evidence-gated ML · Destructively validated · 3D visual verification</em>
+ดูตัวอย่างบนเว็บได้ที่ [treeqcarbon.vercel.app](https://treeqcarbon.vercel.app) ถ้าจะวิเคราะห์ไฟล์ของตัวเองต้องรันในเครื่อง เพราะ API ยังไม่มีที่วางถาวร
 
-[![License: MIT](https://img.shields.io/github/license/Remote55/treeq?color=52B788)](LICENSE)
-[![CI · ML](https://github.com/Remote55/treeq/actions/workflows/ci-ml.yml/badge.svg)](https://github.com/Remote55/treeq/actions/workflows/ci-ml.yml)
-[![CI · API](https://github.com/Remote55/treeq/actions/workflows/ci-api.yml/badge.svg)](https://github.com/Remote55/treeq/actions/workflows/ci-api.yml)
-[![CI · Web](https://github.com/Remote55/treeq/actions/workflows/ci-web.yml/badge.svg)](https://github.com/Remote55/treeq/actions/workflows/ci-web.yml)
+ตัวเลขเป็นค่าประมาณ เอาไปขายเป็นคาร์บอนเครดิตไม่ได้
 
-</div>
+[![ML](https://github.com/Remote55/treeq/actions/workflows/ci-ml.yml/badge.svg)](https://github.com/Remote55/treeq/actions/workflows/ci-ml.yml)
+[![API](https://github.com/Remote55/treeq/actions/workflows/ci-api.yml/badge.svg)](https://github.com/Remote55/treeq/actions/workflows/ci-api.yml)
+[![Web](https://github.com/Remote55/treeq/actions/workflows/ci-web.yml/badge.svg)](https://github.com/Remote55/treeq/actions/workflows/ci-web.yml)
 
----
+## วัดแม่นแค่ไหน
 
-## โปรเจกต์นี้ทำอะไร
+เทียบกับต้นไม้ที่นักวิจัยโค่นลงมาวัดจริง 126 ต้น จากข้อมูลเปิดสองชุด มีหนึ่งต้นที่วัดไม่ออก
 
-TreeQ Carbon Platform รับ point cloud (`.las/.laz/.ply`) แล้วประมวลผลเป็นรายต้น:
+| ชุดข้อมูล | จำนวนต้น | เส้นผ่านศูนย์กลางลำต้นคลาดไปเฉลี่ย |
+|---|---:|---:|
+| เบลเยียม (Demol 2021) | 65 | 0.90 ซม. |
+| แคเมอรูน (Momo Takoudjou 2018) เฉพาะต้นที่ระบบยอมตอบ | 27 | 1.37 ซม. |
+| แคเมอรูน ถ้าบังคับให้ตอบทุกต้น | 60 | 11.25 ซม. |
 
-1. แยกพื้นด้วย percentile-grid heuristic
-2. normalize ความสูงด้วย KNN-IDW
-3. สร้าง CHM แบบ max-Z + morphology
-4. แยกต้นด้วย watershed
-5. แยก wood/leaf ด้วย `tlsep` baseline
-6. วัด DBH ด้วย RANSAC, ความสูงด้วย max-Z และปริมาตรลำต้นแบบ taper
-7. รับชนิดไม้จากผู้เรียก เพราะ species classifier ยังเป็น Stub
-8. คำนวณ biomass, carbon stock และ CO₂e จาก `species_db.csv` หรือ Chave 2014 fallback
+วัดที่ความสูง 1.30 ม. จากพื้น ชุดเบลเยียมมีความสูงกับปริมาตรให้เทียบด้วย คลาดไปเฉลี่ย 0.54 ม. กับ 11.5%
 
-ผลลัพธ์คือค่าประมาณคาร์บอนที่มี provenance ของ input, Git commit, pipeline version,
-อัลกอริทึม และ checkpoint ไม่ใช่ carbon credit ที่ผ่านการรับรองหรือพร้อมซื้อขาย
+ที่แคเมอรูนต่างกันขนาดนั้นเพราะต้นใหญ่ๆ ในเขตร้อนมีพูพอน หน้าตัดไม่กลม แต่โค้ดวัดด้วยการหาวงกลม ต้นไหนวัดแล้วดูไม่น่าเชื่อจะได้ `QSM_LOW_FIT_QUALITY` แทนตัวเลข ชุดนี้โดนไป 33 ต้น เคยลองขยายรัศมีสูงสุดให้รับต้นใหญ่ได้ ผลคือต้นที่ 99 ซึ่งเดิมวัดได้ตรง 108.5 ซม. กลายเป็น 256.8 ซม. เลยปล่อยไว้แบบเดิม
 
-```mermaid
-flowchart LR
-  A["Point cloud"] --> B["Percentile-grid ground"]
-  B --> C["KNN-IDW normalization"]
-  C --> D["Max-Z CHM + watershed"]
-  D --> E["tlsep baseline"]
-  E --> F["RANSAC DBH + max-Z height + taper volume"]
-  F --> G["Species: Stub / caller-supplied"]
-  G --> H["species_db or Chave fallback"]
-  H --> I["Biomass + carbon stock + CO₂e estimate"]
+ตัวกรองนี้ก็ยังพลาดได้ ต้นที่ 95 ได้คะแนนเต็ม แต่วัดออกมา 11.5 ซม. ทั้งที่ของจริง 20.4 ซม.
+
+### น้ำหนักกับคาร์บอน
+
+ชุดแคเมอรูนชั่งน้ำหนักต้นไม้ไว้ด้วย เลยเอามาลองสมการได้ ใช้ Chave 2014 แล้วค่ากลางของความคลาดเคลื่อนอยู่ที่ 14.0% ใช้สมการป่าเบญจพรรณของ T-VER ได้ 20.9% สองตัวนี้คิดจากขนาดที่วัดด้วยเทป ถ้าให้ระบบวัดจาก point cloud เอง Chave จะแย่ลงเป็น 27.3%
+
+ตัวเลขเต็มและวิธีวัดอยู่ใน [CAMEROON_EVIDENCE_CHAIN.md](docs/ml/CAMEROON_EVIDENCE_CHAIN.md) กับ [core_demo_manifest.json](docs/evidence/core_demo_manifest.json)
+
+### ยังไม่ได้ลองกับอะไร
+
+ต้นไม้ไทย ยังไม่เคยลองเลยสักต้น
+
+ทั้งสองชุดเป็นไฟล์ต้นเดี่ยว เลยยังไม่รู้ว่าแยกต้นในแปลงจริงได้แม่นแค่ไหน และชุดแคเมอรูนลอกใบออกมาให้แล้ว การแยกไม้กับใบในป่าเขตร้อนก็ยังไม่ได้ทดสอบเหมือนกัน
+
+## ทำงานอย่างไร
+
+1. แยกพื้นดินออกด้วย percentile grid
+2. ปรับความสูงให้เทียบกับพื้น (KNN-IDW)
+3. ทำแผนที่ความสูงเรือนยอด
+4. แยกเป็นรายต้นด้วย watershed
+5. แยกไม้ออกจากใบด้วย `tlsep`
+6. วัดเส้นผ่านศูนย์กลาง ความสูง และปริมาตรลำต้น
+7. รับชนิดไม้จากผู้ใช้ ถ้ารู้
+8. คำนวณชีวมวล คาร์บอน และ CO₂e ด้วย Chave 2014
+
+รายละเอียดอยู่ใน [PIPELINE.md](docs/ml/PIPELINE.md)
+
+เคยเทรน PointNet++ มาแทน `tlsep` ในขั้นที่ 5 แต่ยังไม่ได้ใช้ ตอนลองกับต้นไม้ชุดเบลเยียมที่มันไม่เคยเห็น วัดต่อได้แค่ 49 จาก 65 ต้น ส่วน `tlsep` วัดได้ครบ โค้ดเลยล็อกไว้จนกว่าจะชนะได้จริง ผลทั้งหมดอยู่ใน [WOODLEAF_RESULTS.md](docs/ml/WOODLEAF_RESULTS.md)
+
+## อะไรยังใช้ไม่ได้
+
+ตัวจำแนกชนิดไม้ยังไม่ได้เทรน สมการรายชนิดปิดไว้จนกว่าจะตรวจกับงานวิจัยต้นทาง แผนที่ GIS ตลาดซื้อขาย และใบรับรองยังเป็นแค่แผน
+
+ตาราง T-VER ของ อบก. ใส่ไว้ครบแล้ว แต่แถวป่าสนสองใบอย่าเพิ่งใช้ ต้นหนา 30 ซม. สูง 20 ม. มันให้มา 3,258 กก. ทั้งที่ไม้ตันขนาดเท่ากันหนักแค่ 1,414 กก. ([TVER_EQUATIONS.md](docs/ml/TVER_EQUATIONS.md))
+
+สถานะของแต่ละส่วนดูได้ใน [CAPABILITY_MATRIX.md](docs/CAPABILITY_MATRIX.md)
+
+## รันในเครื่อง
+
+ต้องมี Python 3.11 ขึ้นไป ถ้าจะเปิดหน้าเว็บด้วยต้องมี Node.js 20 กับ pnpm
+
+ตัวประมวลผล
+
+```powershell
+cd services/ml
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install ../../contracts/python
+pip install -e ".[dev]"
+python -m pipeline.main process --input plot.las --output result.json --backend tlsep
 ```
 
-## สถานะที่ยืนยันได้
+API เรียกตัวประมวลผลข้างบนอีกที ให้ติดตั้งอันนั้นก่อน
 
-| Capability | Status | ข้อเท็จจริง |
-|---|---|---|
-| ML core path | Implemented | เส้นทาง `tlsep` รันซ้ำได้พร้อม JSON/PLY hashes |
-| PointNet++ | Experimental | มีผลวิจัย แต่ยังไม่ผ่าน independent final-test และ downstream non-regression gate |
-| Species classifier | Stub | ยังไม่มี ResNet ที่เทรนและ integrate จริง |
-| Allometric calculation | Implemented | Chave 2014 เป็นเส้นทางหลัก · ตาราง T-VER ของ อบก. ถอดครบและตรวจกับต้นไม้ที่ชั่งจริง 61 ต้นแล้ว (แถวป่าสนสองใบให้มวลเกินไม้ตัน) · สมการรายชนิดใน `species_db.csv` ยังปิดอยู่ รอตรวจกับ paper ต้นทาง |
-| FastAPI `/upload/analyze` | Implemented | synchronous — คืนผลเต็มในคำตอบเดียว คิว async ถูกถอดออกเพราะไม่มีผู้เรียกและไม่มี deployment ใดสตาร์ท worker |
-| Web 3D viewer | Implemented | แสดง segmented PLY และ run provenance |
-| Production API hosting | Planned | demo ปัจจุบันอาศัย local backend/tunnel |
-| GIS, anti-fraud, marketplace, payment, certificate | Planned | เป็น roadmap ไม่ใช่ prototype ที่เสร็จแล้ว |
+```powershell
+cd services/api
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install ../../contracts/python
+pip install -e .
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
 
-รายละเอียดทั้งหมดสร้างจาก reviewed manifest ที่
-[`docs/evidence/core_demo_manifest.json`](docs/evidence/core_demo_manifest.json) และสรุปใน
-[`docs/CAPABILITY_MATRIX.md`](docs/CAPABILITY_MATRIX.md)
+หน้าเว็บ รันจากโฟลเดอร์หลัก
 
-## ตัวเลขที่ต้องรายงานตรงไปตรงมา
+```powershell
+pnpm install
+pnpm web:dev
+```
 
-### Wood/leaf — PointNet++ Experimental
-
-Wan 2021 spatial held-out loader:
-
-| Metric | ค่าที่บันทึก |
-|---|---:|
-| Wood IoU | **0.418** |
-| Leaf IoU | **0.808** |
-| Mean IoU | **0.613** |
-| Accuracy | **0.831** |
-
-ข้อจำกัดสำคัญ: held-out loader เดียวกันถูกใช้เลือก best epoch และไม่มี checkpoint/tree-ID provenance
-ครบพอสำหรับ independent final-test gate จึงห้ามโปรโมต PointNet++ เป็น default จากตัวเลขชุดนี้
-
-### Geometry — Demol 2021 isolated-tree validation, 65 ต้น
-
-| Metric | ค่าที่บันทึก |
-|---|---:|
-| DBH MAE | **0.898318 cm** |
-| Height MAE | **0.543323 m** |
-| Volume MAPE | **11.520556%** |
-
-การทดสอบนี้เริ่มจาก isolated-tree cloud ที่จำกัด 20,000 points, normalize ด้วย min-Z และใช้ `tlsep`
-จึงไม่ใช่ validation ของขั้น 1–4, species classification, allometric biomass, carbon stock หรือ carbon credit
-
-### Geometry — Momo Takoudjou 2018 tropical validation, 61 ต้น
-
-ต้นไม้เขตร้อนที่ถูก scan แล้วโค่นและชั่งจริงในป่าเบญจพรรณทางตะวันออกของแคเมอรูน
-(Dryad `10.5061/dryad.10hq7`, CC0) — DBH 11.3–180.3 ซม., สูง 9.7–60.2 ม., 15 ชนิด
-
-| DBH MAE | ค่าที่บันทึก | n |
-|---|---:|---:|
-| **สิ่งที่ผู้ใช้ได้รับจริง** — ต้นที่ผ่าน gate ของ pipeline | **1.369868 cm** | 27 |
-| ต้นที่ลำต้นเล็กกว่า 50 ซม. (ไม่มีพูพอนกวน) | 1.683709 cm | 31 |
-| ทุกต้นที่วัดค่าออกมาได้ — ขอบบน ไม่ใช่ค่าความคลาด | 11.254575 cm | 60 |
-
-`main.py` และ `single_tree.py` ปฏิเสธลำต้นที่ circle fit ได้คะแนนต่ำกว่า `MIN_DBH_FIT_QUALITY`
-และคืน `QSM_LOW_FIT_QUALITY` แทนตัวเลข — **33 จาก 60 ต้นถูกปฏิเสธ** รวมทั้งห้าต้นที่โตเกิน
-เพดาน 120 ซม. ที่ `_ransac_circle_fit` วัดไม่ได้โดยโครงสร้าง แถวแรกคือตัวเลขที่ผลิตภัณฑ์รายงาน
-แถวสุดท้ายคือสิ่งที่ขั้น geometry ให้เมื่อถูกบังคับให้ตอบทุกต้น
-
-### Allometric — ครั้งแรกที่ขั้นนี้ถูกตรวจกับมวลที่ชั่งจริง
-
-Demol มีปริมาตรที่ตัดวัด ไม่มีมวล cohort นี้จึงเป็นครั้งแรกที่ตรวจได้ คิดจากเทปและความสูงที่โค่นวัด
-(ตัดความคลาดจากการวัดออก):
-
-| Model | median APE | ใกล้กว่ากี่ต้น |
-|---|---:|---:|
-| Chave 2014 pantropical | **13.999223%** | 37 |
-| T-VER `mixed_deciduous` | 20.850468% | 24 |
-
-ทั้งเส้น (วัดจาก point cloud → Chave) median APE **27.302615%** โดยส่วนที่มาจากการวัดคือ
-**5.800567%** — ที่ค่ามัธยฐาน **สมการเป็นตัวการใหญ่กว่าการวัด**
-
-ขอบเขตที่ต้องติดไปทุกครั้งที่อ้างตัวเลขชุดนี้: point cloud มาแบบลอกใบแล้ว จึงไม่ได้ validate ขั้น 5 ·
-เป็นต้นไม้เดี่ยว จึงไม่ได้ validate ขั้น 1–4 · ขั้น 7 ยังเป็น Stub · และ **T-VER เป็นระเบียบวิธีของไทย
-ที่ถูกตรวจกับต้นไม้แอฟริกา** เพราะเป็นการตรวจที่ใกล้ที่สุดที่ทำได้โดยไม่ต้องเข้าภาคสนามในไทย
-
-รายละเอียดทั้งหมดอยู่ใน [`docs/ml/CAMEROON_EVIDENCE_CHAIN.md`](docs/ml/CAMEROON_EVIDENCE_CHAIN.md)
-
-## Evidence gate
-
-`tlsep` เป็น default ที่เสถียร ส่วน PointNet++ จะถูกโปรโมตได้ก็ต่อเมื่อหลักฐานครบทุกข้อ:
-
-- checkpoint มี SHA-256 และ training provenance ครบ
-- เป็น independent real-data test ที่รันซ้ำได้
-- Wood IoU สูงกว่า baseline
-- DBH MAE, Height MAE และ Volume MAPE ไม่แย่ลง
-- จำนวนต้นที่วัดได้ไม่ลดลง
-
-Gate ทำงานแบบ fail-closed ใน `services/ml/pipeline/provenance.py`
-
-## Deterministic core demo
-
-Reviewed run ที่ commit `8cf3058c1f618b5ec0cac7fb5cd9fa3feea40e67` ใช้ clean worktree,
-synthetic seed 42 และ `tlsep` ได้ 3 ต้น, 1036.09 kg C และ 3798.99 kg CO₂e
-ตัวเลขนี้ใช้ยืนยัน reproducibility เท่านั้น ไม่ใช่ accuracy benchmark
+อยากเช็กว่าเครื่องคุณได้ผลตรงกันไหม ให้รันชุดตัวอย่าง ควรได้ 3 ต้น, 1036.09 kg C และ 3798.99 kg CO₂e ต้นไม้ชุดนี้สร้างขึ้นมาเอง ใช้ดูได้แค่ว่ารันซ้ำแล้วได้เท่าเดิม
 
 ```powershell
 cd services/ml
@@ -147,82 +108,29 @@ cd ../..
 python scripts/sync_truth.py --check
 ```
 
-## Quick start
-
-### ML
-
-```powershell
-cd services/ml
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -e ../../contracts/python
-pip install -e ".[dev]"
-pytest tests/
-python -m pipeline.main process --input plot.las --output result.json --backend tlsep
-```
-
-### API
-
-```powershell
-cd services/api
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -e ../../contracts/python
-pip install -e .
-pytest
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
-```
-
-### Web
-
-```powershell
-cd apps/web
-npm install
-npm run dev
-npm test -- --run
-npm run type-check
-npm run build
-```
-
-## โครงสร้าง repo
+## โค้ดอยู่ตรงไหน
 
 ```text
-apps/web/        Next.js landing, dashboard และ 3D viewer
-services/api/    FastAPI synchronous analyze endpoint
-services/ml/     8-stage point-cloud pipeline, training และ evaluation
-docs/            master spec, ML evidence, capability matrix และ decisions
-proposal/        เอกสารข้อเสนอฉบับเดิม (historical — เก็บไว้เพื่อ trace การตัดสินใจ)
-scripts/         truth sync และ report builder
+apps/web/        หน้าเว็บและตัวดูสามมิติ (Next.js)
+services/api/    API (FastAPI)
+services/ml/     ตัวประมวลผล point cloud การเทรน และการวัดผล
+docs/            สเปก ที่มาของตัวเลข และบันทึกการตัดสินใจ
+proposal/        ข้อเสนอโครงการฉบับเดิม
+scripts/         ตัวตรวจว่าเอกสารตรงกับผลที่วัดได้
 ```
 
-## Deployment
-
-| ส่วน | สถานะ |
-|---|---|
-| Web | Vercel: `treeqcarbon.vercel.app` |
-| API + ML worker | ยังไม่มี production deployment; demo ใช้ local backend ผ่าน temporary tunnel |
-| DB/Auth | Supabase |
+จะแก้โค้ดอ่าน [CONTRIBUTING.md](CONTRIBUTING.md) ก่อน เอกสารใน `docs/` บางไฟล์เก่าแล้ว เช็กได้ที่ [DOCUMENT_STATUS.md](docs/DOCUMENT_STATUS.md)
 
 ## งานถัดไป
 
-1. **circle fit ใช้ไม่ได้กับลำต้นที่มีพูพอน** — หน้าตัดที่ 1.30 ม. ของต้นไม้เขตร้อนใหญ่ไม่ใช่วงกลม
-   (ระยะแกว่งจากศูนย์กลาง 40–54 ซม. เทียบกับ 2.0 ซม. บนต้นที่วัดได้แม่น) การยกเพดาน `max_radius_m`
-   ไม่ใช่คำตอบ — ทดลองแล้วผลไม่เสถียร ต้อง fit หน้าตัดที่ไม่เป็นวงกลม หรือวัดเหนือพูพอน
-2. validate ขั้นที่ 5 (wood/leaf) บนต้นไม้เขตร้อน — cohort Cameroon มาแบบลอกใบแล้วจึงใช้ไม่ได้
-   ต้องใช้ชุดที่มีเฉลย เช่น ISPRS 148 ต้น, Paracou, Shivalik
-3. เทรน species classifier จริง — ขั้นที่ 7 ยังเป็น Stub
-4. deploy API + worker บน shared persistent storage หรือเปลี่ยน job input เป็น object storage
-5. ตรวจ coefficients ของสมการรายชนิดใน `species_db.csv` กับ paper ต้นทาง เพื่อปลด gate
-
-## เอกสารหลัก
-
-- [`docs/DOCUMENT_STATUS.md`](docs/DOCUMENT_STATUS.md) — แยก current truth, target และ historical documents
-- [`AGENTS.md`](AGENTS.md) — กติกาและคำสั่งทำงาน
-- [`docs/PROJECT_SPEC.md`](docs/PROJECT_SPEC.md) — context โครงการฉบับเต็ม
-- [`docs/ml/PIPELINE.md`](docs/ml/PIPELINE.md) — อัลกอริทึม 8 ขั้นตามโค้ด
-- [`docs/ml/WOODLEAF_RESULTS.md`](docs/ml/WOODLEAF_RESULTS.md) — บันทึกผล wood/leaf และข้อจำกัด
-- [`docs/ml/ALLOMETRIC.md`](docs/ml/ALLOMETRIC.md) — สมการและแหล่งข้อมูล
+1. วัดต้นที่มีพูพอนให้ได้ ต้องเลิกหาวงกลม หรือไม่ก็วัดเหนือพูพอนแบบที่ทีมแคเมอรูนทำ
+2. ลองแยกไม้กับใบในป่าเขตร้อน
+3. เทรนตัวจำแนกชนิดไม้
+4. หาที่วาง API
+5. ตรวจสมการรายชนิดกับงานวิจัยต้นทาง
 
 ## License
 
-[MIT](LICENSE) © TreeQ Carbon Platform Team
+[MIT](LICENSE)
+
+ภาพบนสุดเรนเดอร์จาก [`RUBBER_plot_1.ply`](apps/web/public/demo/RUBBER_plot_1.ply) ใน repo นี้

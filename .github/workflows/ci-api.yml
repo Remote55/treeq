@@ -74,7 +74,9 @@ jobs:
         working-directory: services/api
         run: |
           python -m pip install --upgrade pip
-          pip install -e ../../contracts/python
+          # Not editable: mypy cannot see through a setuptools editable finder and
+          # reports every treeq_contracts import as missing.
+          pip install ../../contracts/python
           pip install -e ".[dev]"
 
       - name: Ruff lint

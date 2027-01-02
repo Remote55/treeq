@@ -4,12 +4,12 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { resendConfirmation, signIn } from '@/lib/auth';
-import { safeReturnPath } from '@/lib/safe-return-path';
+import { safeRedirectPath } from '@/lib/safe-redirect';
 
 export function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
-  const redirectTo = safeReturnPath(params.get('redirect'));
+  const redirectTo = safeRedirectPath(params.get('redirect'));
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
