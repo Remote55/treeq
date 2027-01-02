@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from starlette.routing import Match
 
 from app.core.config import settings
 from app.core.demo_security import has_control_character, is_protected_path
@@ -162,18 +163,38 @@ async def test_a_control_character_in_the_path_does_not_go_round_the_guard(
     assert (seen.status, seen.reads) == (404, 0)
 
 
+def _is_answered(path: str, method: str) -> bool:
+    """Ask the router itself. `app.routes` stopped listing included routes one by
+    one in newer FastAPI releases, so reading `.path` off it can find nothing."""
+    scope = {
+        "type": "http",
+        "method": method,
+        "path": path,
+        "root_path": "",
+        "headers": [],
+        "query_string": b"",
+    }
+    return any(route.matches(scope)[0] is Match.FULL for route in app.routes)
+
+
 def test_every_path_a_guarded_route_answers_is_one_the_guard_knows():
     """Whatever spelling the router accepts, the guard has to accept too."""
     guarded = [
-        route for route in app.routes if is_protected_path(getattr(route, "path", ""))
+        (path.replace("{cloud_id}", "x"), method.upper())
+        for path, operations in app.openapi()["paths"].items()
+        if is_protected_path(path)
+        for method in operations
     ]
-    assert len(guarded) >= 3
+    assert len(guarded) == 4
 
-    for route in guarded:
+    for path, method in guarded:
+        assert _is_answered(path, method), path
         for extra in map(chr, range(256)):
-            path = route.path.replace("{cloud_id}", "x") + extra
-            if route.path_regex.match(path):
-                assert is_protected_path(path) or has_control_character(path), repr(path)
+            spelling = path + extra
+            if _is_answered(spelling, method):
+                assert is_protected_path(spelling) or has_control_character(spelling), repr(
+                    spelling
+                )
 
 
 @pytest.mark.parametrize(

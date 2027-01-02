@@ -188,9 +188,11 @@ async def test_cancelled_request_keeps_worker_slot_and_files_until_worker_finish
     try:
         await _wait_until(started.is_set)
         request.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await request
+        # Not awaited to the end: anyio 4.13 hands the cancellation back at once
+        # and 4.17 only when the worker returns. Neither may free anything early.
+        await asyncio.wait({request}, timeout=0.2)
 
+        assert not finish.is_set()
         assert fresh.in_flight == 1, "cancellation returned a still-running worker's slot"
         assert paths["input"].exists(), "cancellation removed input still owned by the worker"
         assert paths["cloud"].exists(), "cancellation removed the worker's partial artifact"
@@ -202,10 +204,9 @@ async def test_cancelled_request_keeps_worker_slot_and_files_until_worker_finish
         assert refused.value.status_code == 503
     finally:
         finish.set()
-        if not request.done():
-            request.cancel()
-            with pytest.raises(asyncio.CancelledError):
-                await request
+        request.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await request
         if paths:
             await _wait_until(lambda: not paths["input"].exists())
 

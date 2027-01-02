@@ -83,6 +83,9 @@ jobs:
           # reports every treeq_contracts import as missing.
           pip install ../../contracts/python
           pip install -e ".[dev]"
+          # What `pipeline.run_cli` imports. The Run v2 tests start that command
+          # for real, and without these it exits before reading the file.
+          pip install "numpy>=1.26.0" "scipy>=1.13.0"
 
       - name: Ruff lint
         working-directory: services/api
