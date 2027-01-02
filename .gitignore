@@ -134,6 +134,9 @@ services/ml/data/realdata/
 .pnpm-store/
 .superpowers/
 
+# Personal notes for one machine or one person.
+CLAUDE.local.md
+
 # Output of run-gates.ps1.
 gate-report.txt
 
