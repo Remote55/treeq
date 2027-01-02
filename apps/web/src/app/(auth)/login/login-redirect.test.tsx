@@ -21,7 +21,10 @@ async function submitWithReturnPath(returnPath: string) {
   }));
   const { LoginForm } = await import('./login-form');
   const rendered = LoginForm();
-  const form = (rendered.props.children as ReactElement[]).find((child) => child.type === 'form')!;
+  const children = rendered.props.children as ReactElement<{
+    onSubmit: (event: FormEvent) => Promise<void>;
+  }>[];
+  const form = children.find((child) => child.type === 'form')!;
   await form.props.onSubmit({ preventDefault() {} } as FormEvent);
   return replace;
 }

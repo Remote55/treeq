@@ -18,9 +18,10 @@ async function isSignedIn(): Promise<boolean> {
     return false;
   }
   try {
+    const supabase = await createClient();
     const {
       data: { user },
-    } = await createClient().auth.getUser();
+    } = await supabase.auth.getUser();
     return user !== null;
   } catch {
     return false;

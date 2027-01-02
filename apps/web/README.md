@@ -7,7 +7,7 @@
 > appear below. Use `docs/CAPABILITY_MATRIX.md` for current capability status.
 
 > **Owner:** Person A
-> **Tech:** Next.js 14 + TypeScript + Tailwind + shadcn/ui + Three.js + Leaflet
+> **Tech:** Next.js 15 + React 19 + TypeScript + Tailwind + shadcn/ui + Three.js
 
 ---
 
@@ -95,10 +95,10 @@ apps/web/
 │   │   ├── supabase.ts               (Supabase client)
 │   │   └── utils.ts
 │   ├── hooks/
-│   │   ├── useTrees.ts               (React Query hooks)
+│   │   ├── useTrees.ts
 │   │   ├── useUpload.ts
 │   │   └── useJobStatus.ts           (WebSocket)
-│   ├── stores/                       (Zustand)
+│   ├── stores/
 │   │   ├── userStore.ts
 │   │   └── filterStore.ts
 │   ├── types/                        (re-export from packages/types)
@@ -138,43 +138,7 @@ pnpm start
 
 ## Key Dependencies
 
-```json
-{
-  "dependencies": {
-    "next": "^14.2.0",
-    "react": "^18.3.0",
-    "react-dom": "^18.3.0",
-    "typescript": "^5.4.0",
-
-    "tailwindcss": "^3.4.0",
-    "@radix-ui/react-*": "(via shadcn/ui)",
-    "lucide-react": "^0.378.0",
-    "framer-motion": "^11.2.0",
-
-    "three": "^0.164.0",
-    "@react-three/fiber": "^8.16.0",
-    "@react-three/drei": "^9.105.0",
-    "three-stdlib": "^2.30.0",
-
-    "leaflet": "^1.9.0",
-    "react-leaflet": "^4.2.0",
-
-    "@tanstack/react-query": "^5.40.0",
-    "zustand": "^4.5.0",
-
-    "@supabase/supabase-js": "^2.43.0",
-    "next-auth": "^4.24.0",
-
-    "react-pdf": "^9.0.0",
-    "@react-pdf/renderer": "^3.4.0",
-
-    "react-dropzone": "^14.2.0",
-    "tus-js-client": "^4.1.0",
-
-    "zod": "^3.23.0"
-  }
-}
-```
+ดูรายการจริงใน [`package.json`](package.json) เวอร์ชันที่ติดตั้งล็อกไว้ใน `pnpm-lock.yaml` ที่ root
 
 ---
 
@@ -218,21 +182,6 @@ export default async function TreePage({ params }: { params: { id: string } }) {
       <PointCloudViewer url={tree.point_cloud_url} />
     </div>
   );
-}
-```
-
-### React Query Hook Pattern
-```tsx
-// hooks/useTrees.ts
-import { useQuery } from '@tanstack/react-query';
-import { api } from '@/lib/api';
-
-export function useTrees(filters: TreeFilters) {
-  return useQuery({
-    queryKey: ['trees', filters],
-    queryFn: () => api.get('/trees', { params: filters }),
-    staleTime: 60 * 1000, // 1 min
-  });
 }
 ```
 

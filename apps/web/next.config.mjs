@@ -109,7 +109,6 @@ const nextConfig = {
   // that worktree is removed. The demo launcher serves the normal build with
   // `next start`, which needs neither.
   reactStrictMode: true,
-  swcMinify: true,
   poweredByHeader: false,
 
   // No images.remotePatterns. It listed Unsplash and every project on

@@ -49,6 +49,9 @@ export default function Error({
         >
           ลองใหม่
         </button>
+        {/* A full page load on purpose: what just threw may be the client code
+            that <Link> depends on. */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a
           href="/"
           className="rounded-md border border-border px-4 py-2 text-sm font-medium transition-colors hover:bg-muted"
