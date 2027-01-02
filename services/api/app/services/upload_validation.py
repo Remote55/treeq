@@ -87,15 +87,10 @@ def validate_upload(filename: str | None, data: bytes) -> str:
     # Whichever is smaller, in every mode. These caps used to apply only with
     # demo mode on, so the deployment that faces the public - demo mode off, no
     # auth on this route - was the one running without them.
-    max_size_bytes = min(
-        settings.TREEQ_DEMO_MAX_UPLOAD_SIZE_BYTES, settings.MAX_UPLOAD_SIZE_BYTES
-    )
-    max_size_mb = min(
-        settings.TREEQ_DEMO_MAX_UPLOAD_SIZE_MB, settings.MAX_UPLOAD_SIZE_MB
-    )
-    if len(data) > max_size_bytes:
+    cap = settings.ANALYZE_UPLOAD_CAP_BYTES
+    if len(data) > cap:
         raise HTTPException(
-            status_code=413, detail=f"File too large (> {max_size_mb} MB)"
+            status_code=413, detail=f"File too large (> {cap // (1024 * 1024)} MB)"
         )
     if ext == ".ply":
         # Reading the header costs nothing and is the only chance to refuse a

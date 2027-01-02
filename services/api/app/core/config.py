@@ -112,6 +112,17 @@ class Settings(BaseSettings):
     def MAX_UPLOAD_SIZE_BYTES(self) -> int:
         return self.MAX_UPLOAD_SIZE_MB * 1024 * 1024
 
+    # What each upload route really accepts: the smallest limit that applies to
+    # it, in every mode. The guard that bounds the request body and the route
+    # that bounds the file both read these, so the two cannot drift apart.
+    @property
+    def ANALYZE_UPLOAD_CAP_BYTES(self) -> int:
+        return min(self.TREEQ_DEMO_MAX_UPLOAD_SIZE_BYTES, self.MAX_UPLOAD_SIZE_BYTES)
+
+    @property
+    def RUN_V2_UPLOAD_CAP_BYTES(self) -> int:
+        return min(self.RUN_V2_MAX_UPLOAD_BYTES, self.ANALYZE_UPLOAD_CAP_BYTES)
+
     # ALLOWED_LAS_EXTENSIONS / ALLOWED_IMAGE_EXTENSIONS and their list
     # properties were here and nothing read them. The accepted set is
     # upload_validation.ANALYZE_EXTENSIONS, which is what the pipeline can

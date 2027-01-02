@@ -35,16 +35,9 @@ async def run_uploaded_isolated(file: UploadFile, request: RunRequest) -> RunBun
     cancelled_during_cleanup = False
     try:
         temporary_root = await asyncio.to_thread(Path(tempfile.gettempdir()).resolve)
-        data = await read_upload_limited(
-            file,
-            min(
-                settings.RUN_V2_MAX_UPLOAD_BYTES,
-                settings.MAX_UPLOAD_SIZE_BYTES,
-                settings.TREEQ_DEMO_MAX_UPLOAD_SIZE_BYTES,
-            ),
-        )
+        data = await read_upload_limited(file, settings.RUN_V2_UPLOAD_CAP_BYTES)
         if not data or Path(file.filename or "").suffix.lower() != ".ply":
-            raise HTTPException(422, "A non-empty ASCII PLY input is required")
+            raise HTTPException(422, "A non-empty PLY input is required")
         original_hash = hashlib.sha256(data).hexdigest()
         # Own the raw directory before the cancellable resolution probe. If
         # resolution fails or the caller cancels, finally can still remove it.

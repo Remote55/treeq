@@ -3,6 +3,7 @@
 import asyncio
 import io
 import json
+import struct
 import threading
 import uuid
 from pathlib import Path
@@ -17,6 +18,12 @@ from app.services import analysis_slots
 ROOT = Path(__file__).resolve().parents[3]
 TOKEN = "ab" * 32
 DATA = b"ply\nformat ascii 1.0\nelement vertex 2\nproperty double x\nproperty double y\nproperty double z\nend_header\n0 0 0\n0 0 4\n"
+#: The same two points, as CloudCompare would save them.
+BINARY_DATA = (
+    b"ply\nformat binary_little_endian 1.0\ncomment Created by CloudCompare\n"
+    b"element vertex 2\nproperty double x\nproperty double y\nproperty double z\n"
+    b"property float scalar_treeID\nend_header\n"
+) + struct.pack("<dddfdddf", 0, 0, 0, 7, 0, 0, 4, 8)
 
 
 def fixture_bundle():
@@ -73,6 +80,25 @@ async def test_real_cli_scientific_refusal_is_a_bound_successful_bundle(
         "total_height": None,
     }
     assert analysis_slots.slots.in_flight == 0
+
+
+@pytest.mark.asyncio
+async def test_a_binary_cloud_gives_the_same_answer_as_its_ascii_copy(client, enabled):
+    ascii_run, binary_run = await post(client), await post(client, data=BINARY_DATA)
+    assert binary_run.status_code == 200, binary_run.text
+    first, second = ascii_run.json(), binary_run.json()
+    values = [{q["name"]: q["value"] for q in b["report"]["quantities"]} for b in (first, second)]
+    assert values[0] == values[1]
+    hashes = [b["report"]["input_lineage"]["normalized_xyz_sha256"] for b in (first, second)]
+    assert hashes[0] == hashes[1]
+    assert second["snapshot"]["discarded_properties"] == ["scalar_treeID"]
+
+
+@pytest.mark.asyncio
+async def test_the_refusal_of_an_empty_file_does_not_ask_for_ascii(client, enabled):
+    response = await post(client, data=b"")
+    assert response.status_code == 422
+    assert response.json() == {"detail": "A non-empty PLY input is required"}
 
 
 @pytest.mark.asyncio
