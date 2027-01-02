@@ -1,0 +1,377 @@
+{
+  "schema_version": "treeq.s5-runtime-follow-up.v1",
+  "recorded_on_client_date": "2026-10-07",
+  "client_timezone": "Asia/Bangkok",
+  "base_git_commit": "6ae2e4816afe80071d1b60f032d1677facfacee6",
+  "branch": "fix/publish-the-tropical-cohort",
+  "working_tree_uncommitted": true,
+  "scope": "Real multipart boundary, temporary-path failure/cancellation ownership fix, loopback HTTP/CLI and cross-language bundle validation, and empty-form Chrome responsive checks; browser file/result/export flow remains incomplete.",
+  "supersedes_current_status_of": [
+    "docs/audits/2026-10-07-s4-verification.json",
+    "docs/audits/2026-10-07-s5-browser-boundary-verification.json"
+  ],
+  "prior_reports_preserved": true,
+  "test_results": [
+    {
+      "scope": "API focused after multipart integration, before temporary-path fix",
+      "command": ".venv/Scripts/python.exe -m pytest tests/test_demo_security.py tests/test_run_v2.py tests/test_owned_process.py tests/test_public_deployment_limits.py -q",
+      "passed": 47,
+      "duration_seconds": 3.15,
+      "status": "passed"
+    },
+    {
+      "scope": "API full suite before temporary-path fix",
+      "command": ".venv/Scripts/python.exe -m pytest -q",
+      "passed": 248,
+      "duration_seconds": 4.08,
+      "status": "passed"
+    },
+    {
+      "scope": "Temporary-root and staging-resolution failure regressions before fix",
+      "command": ".venv/Scripts/python.exe -m pytest tests/test_run_v2.py -k 'temporary_root_failure or staging_resolution_failure' -q -o addopts=''",
+      "failed": 2,
+      "status": "expected_red",
+      "observed_failures": [
+        "analysis slot retained at 1 after temporary-root failure",
+        "scratch directory remained after staging resolution failure"
+      ]
+    },
+    {
+      "scope": "API full suite final source/test revision",
+      "command": ".venv/Scripts/python.exe -m pytest -q",
+      "passed": 251,
+      "duration_seconds": 3.7,
+      "status": "passed",
+      "includes_run_v2_tests": 10,
+      "includes_demo_guard_tests": 19
+    },
+    {
+      "scope": "Web full suite after responsive navigation correction",
+      "command": "npm run test -- --run --maxWorkers=1 --minWorkers=1",
+      "passed": 496,
+      "test_files": 39,
+      "duration_seconds": 9.5,
+      "status": "passed"
+    },
+    {
+      "scope": "Next.js production build after responsive navigation correction",
+      "command": "npm run build",
+      "status": "passed",
+      "includes_lint_and_type_validation": true
+    }
+  ],
+  "counts_overlap_do_not_sum": true,
+  "static_checks": [
+    {
+      "command": ".venv/Scripts/python.exe -m ruff check .",
+      "working_directory": "services/api",
+      "status": "passed"
+    },
+    {
+      "command": ".venv/Scripts/python.exe -m ruff format --check app/services/run_v2.py tests/test_run_v2.py app/core/demo_security.py tests/test_demo_security.py",
+      "working_directory": "services/api",
+      "status": "passed"
+    },
+    {
+      "command": ".venv/Scripts/python.exe -m mypy app",
+      "working_directory": "services/api",
+      "environment": {
+        "MYPYPATH": "D:/Project_Carbon/contracts/python"
+      },
+      "status": "passed",
+      "source_files": 30
+    },
+    {
+      "check": "Service Python AST before/after formatter",
+      "status": "equivalent"
+    },
+    {
+      "command": "git diff --check",
+      "status": "passed",
+      "detail": "Configured Windows normalization, exit0; only LF/CRLF advisory. Temporary autocrlf=false command produced CRLF whitespace noise and is not used as the gate."
+    }
+  ],
+  "lifecycle_fix": {
+    "temporary_root_probe_inside_try_finally": true,
+    "raw_stage_owned_before_cancellable_resolution": true,
+    "child_stop_wait_shielding_preserved": true,
+    "red_green_verified": true,
+    "cancellation_test_unblocks_and_waits_for_read_only_probe": true
+  },
+  "loopback_checks": {
+    "endpoint": "http://127.0.0.1:8000/api/v1/runs/analyze",
+    "production_endpoint_used": false,
+    "user_file_used": false,
+    "unauthenticated_status": 401,
+    "streamed_oversize_without_content_length_status": 413,
+    "streamed_error_cors_origin": "http://127.0.0.1:3000",
+    "cors_preflight_status": 200,
+    "synthetic_response_status": 200,
+    "after_temporary_path_fix_response_status": 200,
+    "after_fix_quantity_names_statuses_values_unchanged": true,
+    "python_bundle_binding_validated": true,
+    "web_typescript_validator_accepted_actual_python_response": true,
+    "web_typescript_validator_rejected_changed_snapshot": true,
+    "cross_language_check_environment": "Node via installed Vite runtime, not browser",
+    "synthetic_input": {
+      "path": "docs/audits/fixtures/2026-10-07-s5-synthetic-cylinder.ply",
+      "source_points": 240,
+      "size_bytes": 14870,
+      "sha256": "a458e807cc54c1a6864e5037377e865b3692d07745507ba461f2cf5fb1b633d1"
+    },
+    "request_digest": "700d60fb491791319a23aaa75b5888de965a2498faefb4c00f56df393112a438",
+    "quantities": [
+      {
+        "name": "dbh",
+        "status": "provisional",
+        "value": 28.000000000000014,
+        "unit": "cm"
+      },
+      {
+        "name": "observed_vertical_extent",
+        "status": "provisional",
+        "value": 1.4,
+        "unit": "m"
+      },
+      {
+        "name": "total_height",
+        "status": "refused",
+        "value": null
+      }
+    ],
+    "biological_aggregates_published": false,
+    "scientific_accuracy_evidence": false,
+    "target_capacity_evidence": false,
+    "web_typescript_validator_accepted_after_temp_fix_response": true,
+    "web_typescript_validator_rejected_changed_after_temp_fix_snapshot": true
+  },
+  "browser_checks": {
+    "route_rendered": true,
+    "no_api_submit_disabled": true,
+    "fresh_runtime_handoff_fragment_scrubbed_and_submit_enabled": true,
+    "missing_file_error_rendered": true,
+    "form_layout_only": true,
+    "viewport_measurements": [
+      {
+        "requested_width": 320,
+        "client_width": 310,
+        "scroll_width": 310
+      },
+      {
+        "requested_width": 390,
+        "client_width": 380,
+        "scroll_width": 380
+      },
+      {
+        "requested_width": 640,
+        "client_width": 630,
+        "scroll_width": 630
+      }
+    ],
+    "viewport_override_reset": true,
+    "screenshot": "docs/audits/2026-10-07-s5-mobile-390.jpg",
+    "file_selected": false,
+    "file_submitted": false,
+    "api_refusal_result_rendered": false,
+    "json_export_downloaded": false,
+    "mobile_result_layout_verified": false,
+    "blocker": "ChatGPT Chrome extension has not granted Allow access to file URLs; explicit action-time confirmation requested and still unanswered.",
+    "permission_changed": false
+  },
+  "review": {
+    "mode": "read-only agent review plus root runtime verification",
+    "blocking_findings": 0,
+    "multipart_response_boundary_gap_closed": true,
+    "temporary_path_failure_and_cancellation_ownership_reviewed": true,
+    "reviewer_ran_tests": false,
+    "post_review_change": "Cancellation characterization test now waits for the unblocked read-only probe to finish."
+  },
+  "cleanup": {
+    "loopback_api_stopped": true,
+    "loopback_web_stopped": true,
+    "environment_files_changed": false,
+    "production_configuration_changed": false,
+    "only_empty_failed_test_scratch_removed": true,
+    "listener_verification": "Windows Get-NetTCPConnection enumeration outside sandbox found no listener on ports8000/3000; initial HTTP cleanup probe timed out and is not proof."
+  },
+  "s5_complete": false,
+  "s6_durable_owner_retrieval_complete": false,
+  "m5_independent_final_validation_complete": false,
+  "remaining_work": [
+    "Obtain explicit local-file permission or user-operated file selection, then verify Chrome synthetic request/refusal/export identity.",
+    "Verify missing declarations, API-disabled/errors, stale-result invalidation and mobile result/provenance layout through the actual browser.",
+    "Keep S6 ownership/retention/restart/capacity and independent final evaluation separate from these software tests."
+  ],
+  "file_hashes": [
+    {
+      "path": "services/api/app/core/demo_security.py",
+      "size_bytes": 10131,
+      "sha256": "1b03c16f0a1349138680157f61b9739cba9854fe4fab6e4a89aa8c1770fa294d"
+    },
+    {
+      "path": "services/api/tests/test_demo_security.py",
+      "size_bytes": 11580,
+      "sha256": "fce91655cd1fbb6d33dea8905791f2e34276a956b89b7b8dc0985e7cda0c2291"
+    },
+    {
+      "path": "services/api/app/api/v1/runs.py",
+      "size_bytes": 1000,
+      "sha256": "e7289a272aebf7caa710764694631c77cbc80efad315903e370af170501fceb4"
+    },
+    {
+      "path": "services/api/app/services/run_v2.py",
+      "size_bytes": 6434,
+      "sha256": "4a9dce9f8f8170f75bad1d6ee0cf17af53f95e5d1cd0b00ff7bd5c5bdb873d84"
+    },
+    {
+      "path": "services/api/app/services/owned_process.py",
+      "size_bytes": 14215,
+      "sha256": "76c3dbe048162db7733587bff62eb0c82d93504ced3a5f89fca371bac5d63ea1"
+    },
+    {
+      "path": "services/api/tests/test_run_v2.py",
+      "size_bytes": 8541,
+      "sha256": "e393c8bf99ce2461dd33f4b9c17e1fb450bc8c848d7f2221a93517af2f7a5847"
+    },
+    {
+      "path": "services/api/tests/test_owned_process.py",
+      "size_bytes": 11548,
+      "sha256": "cea5affa17df02cac92892f40d12483955267a01d2f8ea76252b6df6535c96b0"
+    },
+    {
+      "path": "services/api/tests/test_public_deployment_limits.py",
+      "size_bytes": 4745,
+      "sha256": "1fdf2d72901ea2ee8e21132eb3f43f00e621fa778ce15483944e13dc1faef99a"
+    },
+    {
+      "path": "services/ml/pipeline/run_cli.py",
+      "size_bytes": 5516,
+      "sha256": "2b731a6f52f47153582d4df40e720ff881d20f26c879c33791e87adfae337fff"
+    },
+    {
+      "path": "services/ml/tests/test_run_cli.py",
+      "size_bytes": 4059,
+      "sha256": "7fcf48c643de7dd02a48ac91e641ab441fccbe707524012822e7ea31ef9850ea"
+    },
+    {
+      "path": "contracts/python/treeq_contracts/bundle.py",
+      "size_bytes": 3778,
+      "sha256": "72311ec95c3ad90b06546ea6de5b9bca62b4ef87cfabb9f1f6d7492efc442086"
+    },
+    {
+      "path": "CLAUDE.md",
+      "size_bytes": 19947,
+      "sha256": "bd0533369a35cc61174f14c7b2a2cd9f2480b4054410aff20f5816ab66b48623"
+    },
+    {
+      "path": "docs/handoffs/2026-10-07-claude-continuation.md",
+      "size_bytes": 21665,
+      "sha256": "ae47f28d0034dace2f06befc73dab00c1c188a17c8dfbb568b6322f9696926a9"
+    },
+    {
+      "path": "docs/audits/2026-10-07-s3-implementation-report.md",
+      "size_bytes": 17232,
+      "sha256": "da5320ec95fc13508960f5e0e071933d017d452cb3ff34edfd8d27f744f61ec5"
+    },
+    {
+      "path": "docs/audits/2026-10-07-s4-status-and-guard.md",
+      "size_bytes": 8679,
+      "sha256": "d6abfaff69826b87301b49c8adaf0a25cb40385dd2811898afeae4356f32223e"
+    },
+    {
+      "path": "docs/audits/2026-10-05-s3-ledger.md",
+      "size_bytes": 7578,
+      "sha256": "7bd5eb6f6d6ccf99fd951602f9730d0580bbd6fb890f31d7a35899aba7fd6626"
+    },
+    {
+      "path": "apps/web/src/lib/run-contract.ts",
+      "size_bytes": 16407,
+      "sha256": "3a88ca34d2d8544a00df722a35f5ff011c382ca9ecfaee8a02b121ff15cc7ed9"
+    },
+    {
+      "path": "apps/web/src/lib/run-contract.test.ts",
+      "size_bytes": 5694,
+      "sha256": "32b535cba9b444e08d0fa829c9e6c143b1e5e23e0bad952b84651f8af0d90cb6"
+    },
+    {
+      "path": "apps/web/src/lib/run-v2-request.ts",
+      "size_bytes": 4594,
+      "sha256": "c5ec280cd568dcb8208c2689d0d274b4bd621ee7b944d5704b4f6009beacb849"
+    },
+    {
+      "path": "apps/web/src/lib/run-v2-request.test.ts",
+      "size_bytes": 2247,
+      "sha256": "854b3480cf7d5d650ab1914698de72024fed5144aff5ad2ba64d2e8381418a03"
+    },
+    {
+      "path": "apps/web/src/lib/api.ts",
+      "size_bytes": 12861,
+      "sha256": "b828ad9170866470a4f1fb727fc09611c13904f475f9e66fdf4e05a03f53e034"
+    },
+    {
+      "path": "apps/web/src/lib/api.test.ts",
+      "size_bytes": 16454,
+      "sha256": "9fd5078a9df5e632a051a949f46d0bfb4ebb54fd14e40815f9e5784ff1197716"
+    },
+    {
+      "path": "apps/web/src/lib/demo-runtime.test.ts",
+      "size_bytes": 4774,
+      "sha256": "9ce3f67fd9a311ca9c8859ccf7109de3e1207726a3e845dc8434d70e90de41ff"
+    },
+    {
+      "path": "apps/web/src/components/run-v2/run-workbench.tsx",
+      "size_bytes": 28867,
+      "sha256": "e6c1503c1589f11b26ef169f5f107a2ecdf925320b02f90984a3f8f29124905a"
+    },
+    {
+      "path": "apps/web/src/app/(dashboard)/dashboard/run-v2/page.tsx",
+      "size_bytes": 134,
+      "sha256": "145650511a11ab6a38139641f723e2b8e26bb7a6117499f8f40de0898f9033ed"
+    },
+    {
+      "path": "apps/web/src/app/(dashboard)/dashboard/page.tsx",
+      "size_bytes": 6386,
+      "sha256": "bbaf88fb8bd837743bf3b6a65d9b8ca32b3c5eaabd9221bd44cd4a4fb8491bc1"
+    },
+    {
+      "path": "apps/web/src/app/(dashboard)/layout.tsx",
+      "size_bytes": 3345,
+      "sha256": "63c84c27d105fff65c398d0923a7048db58b38ac693b1912adfa9536972f6a16"
+    },
+    {
+      "path": "apps/web/src/middleware.ts",
+      "size_bytes": 4908,
+      "sha256": "a0656e8bd4ac7f94cfc88ebdd48040b86e6e6faeb98433e752d00b4e38bb1c94"
+    },
+    {
+      "path": "apps/web/src/middleware.test.ts",
+      "size_bytes": 4375,
+      "sha256": "54e5b0e7d40100e7ffef1aa3ec8991ce4affac205e6060dc34a97a58986c8eaf"
+    },
+    {
+      "path": "docs/audits/2026-10-07-s5-runtime-follow-up.md",
+      "size_bytes": 16027,
+      "sha256": "4c11251089e5e43353ebfd3e1116bcac0851246b1fe94a9b5efc80a6c183e466"
+    },
+    {
+      "path": "docs/audits/fixtures/2026-10-07-s5-synthetic-cylinder.ply",
+      "size_bytes": 14870,
+      "sha256": "a458e807cc54c1a6864e5037377e865b3692d07745507ba461f2cf5fb1b633d1"
+    },
+    {
+      "path": "docs/audits/2026-10-07-s5-local-synthetic-run-bundle.json",
+      "size_bytes": 22345,
+      "sha256": "8cf06645c0b3256ba126f7b0d537bdf2aa6685bb61bee5c8e4536d86d296995d"
+    },
+    {
+      "path": "docs/audits/2026-10-07-s5-local-synthetic-run-bundle-after-temp-fix.json",
+      "size_bytes": 22345,
+      "sha256": "59868f371cb315fd9271794a14a00596da70a556672af6e4dd831b73417d88b3"
+    },
+    {
+      "path": "docs/audits/2026-10-07-s5-mobile-390.jpg",
+      "size_bytes": 49198,
+      "sha256": "f001895fbc296f5efd8c586990e8aa818ecbd493c0c2c91894c93dfac01a43c4"
+    }
+  ]
+}

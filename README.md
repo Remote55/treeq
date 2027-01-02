@@ -155,6 +155,7 @@ python scripts/sync_truth.py --check
 cd services/ml
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
+pip install -e ../../contracts/python
 pip install -e ".[dev]"
 pytest tests/
 python -m pipeline.main process --input plot.las --output result.json --backend tlsep
@@ -166,6 +167,7 @@ python -m pipeline.main process --input plot.las --output result.json --backend 
 cd services/api
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
+pip install -e ../../contracts/python
 pip install -e .
 pytest
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000

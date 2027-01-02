@@ -1,0 +1,185 @@
+{
+  "base_commit": "6ae2e4816afe80071d1b60f032d1677facfacee6",
+  "working_tree": "dirty",
+  "produced_by": "docs/audits/repro-2027-01-02.py",
+  "results": {
+    "dbh-demol": {
+      "trees": 65,
+      "shipped_gated": {
+        "n": 62,
+        "mae_cm": 0.847,
+        "bias_cm": -0.741,
+        "worst_cm": 2.52
+      },
+      "shipped_ungated": {
+        "n": 65,
+        "mae_cm": 0.898,
+        "bias_cm": -0.798,
+        "worst_cm": 3.95
+      },
+      "run_v2_first_percentile_datum": {
+        "n": 58,
+        "mae_cm": 1.555,
+        "bias_cm": -1.539,
+        "worst_cm": 3.76
+      },
+      "run_v2_if_datum_were_lowest_point": {
+        "n": 62,
+        "mae_cm": 0.861,
+        "bias_cm": -0.795,
+        "worst_cm": 2.38
+      }
+    },
+    "dbh-cameroon": {
+      "trees": 61,
+      "shipped_gated": {
+        "n": 27,
+        "mae_cm": 1.37,
+        "bias_cm": -0.956,
+        "worst_cm": 8.92
+      },
+      "shipped_ungated": {
+        "n": 60,
+        "mae_cm": 11.255,
+        "bias_cm": -3.728,
+        "worst_cm": 96.73
+      },
+      "run_v2_first_percentile_datum": {
+        "n": 28,
+        "mae_cm": 1.678,
+        "bias_cm": -1.39,
+        "worst_cm": 8.36
+      },
+      "run_v2_if_datum_were_lowest_point": {
+        "n": 27,
+        "mae_cm": 1.409,
+        "bias_cm": -0.965,
+        "worst_cm": 9.93
+      }
+    },
+    "single-upload": {
+      "trees": 16,
+      "plot_path_reported_a_tree": 0,
+      "single_tree_module": {
+        "n": 16,
+        "mae_cm": 0.966,
+        "bias_cm": -0.855,
+        "worst_cm": 2.24
+      },
+      "run_v2_first_percentile_datum": {
+        "n": 16,
+        "mae_cm": 1.527,
+        "bias_cm": -1.477,
+        "worst_cm": 3.64
+      },
+      "run_v2_with_estimate_ground_datum": {
+        "n": 16,
+        "mae_cm": 0.957,
+        "bias_cm": -0.846,
+        "worst_cm": 2.24
+      },
+      "median_first_percentile_lift_m": 0.423
+    },
+    "rubber": {
+      "reference_trees": 11,
+      "ground_precision": 0.984,
+      "ground_recall": 0.921,
+      "segments": 5,
+      "matched_iou_50": 4,
+      "itd_recall": 0.36,
+      "itd_f1": 0.5,
+      "segment_details": [
+        {
+          "segment": 1,
+          "best_iou": 0.53,
+          "reference_trees_over_5pct": [
+            3,
+            2
+          ],
+          "breast_height_wood_points": 241,
+          "points_actually_fitted": 8,
+          "dbh_cm": 76.0,
+          "fit_quality": 0.88
+        },
+        {
+          "segment": 2,
+          "best_iou": 0.36,
+          "reference_trees_over_5pct": [
+            10,
+            1,
+            9
+          ],
+          "breast_height_wood_points": 211,
+          "points_actually_fitted": 2,
+          "dbh_cm": 105.5,
+          "fit_quality": 0.09
+        },
+        {
+          "segment": 3,
+          "best_iou": 0.59,
+          "reference_trees_over_5pct": [
+            5,
+            6,
+            7
+          ],
+          "breast_height_wood_points": 36,
+          "points_actually_fitted": 20,
+          "dbh_cm": 68.9,
+          "fit_quality": 0.35
+        },
+        {
+          "segment": 4,
+          "best_iou": 0.75,
+          "reference_trees_over_5pct": [
+            8,
+            5
+          ],
+          "breast_height_wood_points": 52,
+          "points_actually_fitted": 0,
+          "dbh_cm": 25.7,
+          "fit_quality": 0.23
+        },
+        {
+          "segment": 5,
+          "best_iou": 0.63,
+          "reference_trees_over_5pct": [
+            11,
+            7
+          ],
+          "breast_height_wood_points": 61,
+          "points_actually_fitted": 5,
+          "dbh_cm": 20.7,
+          "fit_quality": 1.0
+        }
+      ],
+      "reported": [
+        {
+          "dbh_cm": 76.0,
+          "height_m": 24.49,
+          "co2eq_kg": 8841.66
+        },
+        {
+          "dbh_cm": 20.73,
+          "height_m": 20.15,
+          "co2eq_kg": 578.64
+        }
+      ],
+      "reported_total_co2eq_kg": 9420.3
+    },
+    "reader": {
+      "input.ply": "UNSUPPORTED_FORMAT",
+      "RUBBER_plot_1.ply": "UNSUPPORTED_FORMAT",
+      "scholar-tree-viewer.ply": "UNSUPPORTED_FORMAT",
+      "segmented.ply": "UNSUPPORTED_FORMAT",
+      "2026-10-07-s5-synthetic-cylinder.ply": "ACCEPTED",
+      "ascii + intensity": "UNSUPPORTED_LAYOUT",
+      "ascii + normals": "UNSUPPORTED_LAYOUT",
+      "ascii + empty comment line": "UNSUPPORTED_LAYOUT"
+    },
+    "body-limit": {
+      "configured_cap_bytes": 1048576,
+      "bytes_taken_before_refusal": 60030976,
+      "status": 413
+    }
+  }
+}
