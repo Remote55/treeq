@@ -187,9 +187,11 @@ protocol changes these numbers. The sequence is:
 
 ```bash
 python services/ml/scripts/derive_demol_evidence.py
+python services/ml/scripts/derive_cameroon_evidence.py
+python services/ml/scripts/derive_upload_evidence.py
 ```
 
-Then repin the manifest from the artefact — the hash and all twenty-one fields —
+Then repin the manifest from each artefact — the hash and every field —
 and run `python scripts/sync_truth.py --write` to carry them into the
 documents. `sync_truth.py --check` will refuse anything typed by hand.
 
