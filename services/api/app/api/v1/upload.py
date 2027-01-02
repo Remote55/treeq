@@ -93,8 +93,8 @@ async def analyze_point_cloud(
         description=(
             "What the file holds: 'plot' for several trees with ground around them, "
             "'single_tree' for one tree cropped on its own. Never guessed from the points: one "
-            "tree sent as 'plot' measures nothing, and a plot sent as 'single_tree' can come "
-            "back as one plausible tree."
+            "tree sent as 'plot' is measured less accurately or not at all, and a plot sent as "
+            "'single_tree' can come back as one plausible tree."
         ),
     ),
 ) -> AnalyzeResponse:

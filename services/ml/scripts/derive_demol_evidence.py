@@ -73,6 +73,9 @@ MANIFEST_FIELDS = (
     "dbh_within_10_pct",
     "dbh_worst_pct",
     "dbh_worst_abs_cm",
+    "gate_passed_trees",
+    "dbh_gate_applied_mae_cm",
+    "dbh_gate_applied_worst_abs_cm",
     "height_mae_m",
     "height_rmse_m",
     "height_bias_m",
@@ -121,7 +124,8 @@ def derive() -> dict[str, Any]:
     """Run the frozen protocol and return the artefact, unwritten."""
     from pipeline import wood_leaf_separation
     from pipeline.demol_eval import evaluate_demol_pair, load_demol_cohort
-    from pipeline.qsm import MIN_DBH_FIT_QUALITY
+    from pipeline.provenance import ALGORITHM_MAP
+    from pipeline.qsm import MIN_DBH_FIT_QUALITY, QsmResult, compute_qsm
     from training.evidence_protocol import EXPECTED_SECTIONS
 
     protocol = EXPECTED_SECTIONS["demol"]
@@ -129,6 +133,15 @@ def derive() -> dict[str, Any]:
 
     def tlsep(points: np.ndarray) -> Any:
         return wood_leaf_separation.WoodLeafSegmenter(backend="tlsep").segment(points)
+
+    # evaluate_demol_pair does not keep the fit quality, and without it the
+    # artefact could not say which trees the product would have refused.
+    quality: dict[tuple[float, float], float] = {}
+
+    def measure(points: np.ndarray, *, seed: int) -> QsmResult:
+        found = compute_qsm(points, seed=seed)
+        quality[found.dbh_cm, found.height_m] = found.model_quality
+        return found
 
     cohort = load_demol_cohort(
         COHORT,
@@ -144,6 +157,7 @@ def derive() -> dict[str, Any]:
         cohort,
         baseline_predictor=tlsep,
         candidate_predictor=tlsep,
+        qsm_func=measure,
         qsm_seed=protocol["qsm_seed"],
     )
 
@@ -156,6 +170,7 @@ def derive() -> dict[str, Any]:
             "pred_dbh_cm": row["baseline_dbh_cm"],
             "pred_height_m": row["baseline_height_m"],
             "pred_volume_m3": row["baseline_volume_m3"],
+            "fit_quality": quality[row["baseline_dbh_cm"], row["baseline_height_m"]],
         }
         for row in evaluation["per_tree"]
         if row["baseline_status"] == "measurable"
@@ -165,6 +180,12 @@ def derive() -> dict[str, Any]:
 
     metrics: dict[str, Any] = {"trees": len(rows)}
     metrics.update(_statistics(rows, key="dbh", unit="cm"))
+    passed = _statistics(
+        [row for row in rows if row["fit_quality"] >= MIN_DBH_FIT_QUALITY], key="dbh", unit="cm"
+    )
+    metrics["gate_passed_trees"] = sum(r["fit_quality"] >= MIN_DBH_FIT_QUALITY for r in rows)
+    metrics["dbh_gate_applied_mae_cm"] = passed["dbh_mae_cm"]
+    metrics["dbh_gate_applied_worst_abs_cm"] = passed["dbh_worst_abs_cm"]
     metrics.update(_statistics(rows, key="height", unit="m"))
     metrics.update(_statistics(rows, key="volume", unit="m3"))
     # Rounded once, here, after every average is taken, because these values are
@@ -191,16 +212,16 @@ def derive() -> dict[str, Any]:
             "max_points": protocol["max_points"],
             "sampling_seed": protocol["sampling_seed"],
             "qsm_seed": protocol["qsm_seed"],
-            "qsm_algorithm": protocol["qsm_algorithm"],
+            # What ran, not the algorithm the frozen protocol was written for.
+            "qsm_algorithm": ALGORITHM_MAP["qsm"],
             "tree_ids_sha256": hashlib.sha256(
                 "\n".join(tree_ids).encode("utf-8")
             ).hexdigest(),
         },
-        # Recorded so a future disagreement can be attributed instead of
-        # guessed at. Note that compute_qsm, which is what this path calls, does
-        # not read it -- the gate is applied by single_tree.py and main.py. It
-        # is here because it is the constant everyone reaches for first when the
-        # DBH figures move, and knowing it did not change is worth the line.
+        # compute_qsm, which is what this path calls, does not read it: the gate
+        # is applied by single_tree.py and main.py. dbh_mae_cm is therefore over
+        # every tree, answers the product would refuse included, and
+        # dbh_gate_applied_mae_cm is over the ones it would report.
         "gate": {"min_dbh_fit_quality": MIN_DBH_FIT_QUALITY},
         "derivation": {
             "commit": _git("rev-parse", "HEAD"),

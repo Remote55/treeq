@@ -4,8 +4,8 @@ import type { InputMode } from '../../lib/api';
  * The question every upload has to answer, shared by the viewer and /demo.
  *
  * It has no default. Each hint says what the wrong answer does, because neither
- * mistake raises an error: one finds no trees, the other reports a whole plot
- * as one tree.
+ * mistake raises an error: one reads the diameter less accurately or refuses it,
+ * the other reports a whole plot as one tree.
  */
 const INPUT_MODES: ReadonlyArray<{ value: InputMode; label: string; hint: string }> = [
   {
@@ -16,7 +16,7 @@ const INPUT_MODES: ReadonlyArray<{ value: InputMode; label: string; hint: string
   {
     value: 'plot',
     label: 'ทั้งแปลง',
-    hint: 'มีหลายต้นและมีพื้นดินติดมาด้วย ถ้าในไฟล์มีแค่ต้นเดียว ระบบจะหาต้นไม้ไม่เจอ',
+    hint: 'มีหลายต้นและมีพื้นดินติดมาด้วย ถ้าในไฟล์มีแค่ต้นเดียว ขนาดที่วัดได้จะคลาดเคลื่อนมากกว่า หรือวัดไม่ได้เลย',
   },
 ];
 
@@ -68,7 +68,7 @@ export function InputModeNeeded() {
   );
 }
 
-/** For a plot run that measured nothing, which is what one tree on its own gives. */
+/** For a plot run that measured nothing. One tree on its own is a common cause. */
 export function NoTreesInPlotNote() {
   return (
     <p

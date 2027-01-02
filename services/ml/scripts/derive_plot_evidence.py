@@ -90,6 +90,8 @@ def evaluate_plot(name: str) -> dict[str, Any]:
         "wood_leaf": plot_eval.score_wood_leaf(plot.points, plot.tree_id, plot.semantic),
         "reported_trees": len(run.reported),
         "reported_trees_matching_one_reference": sum(s in single for s in run.reported),
+        # Listed one by one: a count alone once hid a 118 cm reading of a thin stem.
+        "reported_diameters_cm": {str(s): round(d, 2) for s, d in run.reported.items()},
         "excluded_trees": len(run.excluded),
     }
 

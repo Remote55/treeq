@@ -20,8 +20,8 @@
  *     previous request may still resolve; its result is dropped instead of
  *     appearing under whatever the judge is looking at now.
  *  4. Nothing is sent until someone says whether the file is one tree or a whole
- *     plot. One tree measured as a plot comes back empty and looks like a
- *     working run, so there is no default and the next file is asked about again.
+ *     plot. Either mistake looks like a working run and gives worse numbers, so
+ *     there is no default and the next file is asked about again.
  */
 import type { InputMode } from './api';
 import type { ResultForView } from './result-view-model';
