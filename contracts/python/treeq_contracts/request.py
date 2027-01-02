@@ -24,7 +24,7 @@ class DatumDeclaration(ContractModel):
     strategy: Literal["explicit", "estimate"]
     source_z: FiniteNumber | None
     source_reference: Text | None
-    estimator: Literal["lower-percentile.v1"] | None
+    estimator: Literal["lowest-populated-bin.v1"] | None
 
     @model_validator(mode="after")
     def check_strategy(self) -> Self:

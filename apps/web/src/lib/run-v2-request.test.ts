@@ -39,7 +39,7 @@ describe('Run v2 request construction', () => {
     const request = buildRunRequest({ ...draft, datumStrategy: 'estimate' });
     expect(request.input.datum).toEqual({
       strategy: 'estimate', source_z: null, source_reference: null,
-      estimator: 'lower-percentile.v1',
+      estimator: 'lowest-populated-bin.v1',
     });
   });
 

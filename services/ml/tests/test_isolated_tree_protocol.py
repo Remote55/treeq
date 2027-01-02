@@ -31,7 +31,7 @@ def request(*, units="m", datum=0.0, estimate=False, quantities=None):
                     "strategy": "estimate" if estimate else "explicit",
                     "source_z": None if estimate else datum,
                     "source_reference": None if estimate else "Synthetic declaration",
-                    "estimator": "lower-percentile.v1" if estimate else None,
+                    "estimator": "lowest-populated-bin.v1" if estimate else None,
                 },
             },
         }
@@ -195,7 +195,6 @@ def test_estimated_datum_survives_a_stray_return_below_the_tree(tmp_path, monkey
 def test_estimated_datum_is_recorded_with_the_method_that_ran_not_as_surveyed(
     tmp_path, monkeypatch
 ):
-    """The request can only name the percentile; the snapshot must not repeat it."""
     req = request(estimate=True, quantities=["observed_vertical_extent"])
     result = analyze(cloud(tmp_path, [[0, 0, 10], [0, 0, 20]], req), req, monkeypatch)
     datum = result.snapshot["datum"]
@@ -203,7 +202,6 @@ def test_estimated_datum_is_recorded_with_the_method_that_ran_not_as_surveyed(
     assert datum["strategy"] == "estimate"
     assert datum["surveyed"] is False
     assert datum["method"] == "lowest-populated-bin.v1"
-    assert datum["requested_estimator"] == "lower-percentile.v1"
     protocol = result.snapshot["protocol"]
     assert protocol["producer_version"] == "isolated-geometry.v2"
     assert protocol["datum_estimator"] == {
@@ -218,7 +216,7 @@ def test_estimated_datum_is_recorded_with_the_method_that_ran_not_as_surveyed(
 def test_declared_datum_records_no_estimator(tmp_path, monkeypatch):
     req = request(quantities=["observed_vertical_extent"])
     datum = analyze(cloud(tmp_path, ring(), req), req, monkeypatch).snapshot["datum"]
-    assert datum["method"] is None and datum["requested_estimator"] is None
+    assert datum["method"] is None
 
 
 def test_a_height_range_the_estimator_refuses_is_a_controlled_error(tmp_path, monkeypatch):

@@ -29,9 +29,8 @@ from pipeline.wood_leaf_separation import segment_wood_leaf
 
 MAX_NUMBER = 9007199254740991
 
-# The estimator that runs. Requests can still only name lower-percentile.v1, which
-# put the ground a median 0.42 m up the trunk on real isolated trees and so cut
-# breast height too high; the snapshot records both names.
+# The first percentile of height was used here once. On real isolated trees it put
+# the ground a median 0.42 m up the trunk and so cut breast height too high.
 DATUM_ESTIMATOR = "lowest-populated-bin.v1"
 
 
@@ -258,7 +257,6 @@ def analyze_isolated_tree(
             "source_reference": request.input.datum.source_reference,
             "surveyed": False,
             "method": DATUM_ESTIMATOR if estimated else None,
-            "requested_estimator": request.input.datum.estimator,
             "basis": "retained_analysed_points" if estimated else "source_declaration",
         },
         "segmentation": {

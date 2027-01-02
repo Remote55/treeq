@@ -16,7 +16,7 @@ Generate with `python -m scripts.export_run_contract`; drift check with the same
 
 Request versions are exact: `treeq.run-request.v2` / `treeq.isolated-tree.v1`. Unknown fields and versions fail. PLY, `m`/`cm` and `xyz_z_up` are the first supported declarations. An isolated-tree declaration is required; acquisition and leaf state can be `unknown`. Declaration is not surveyed or independently verified evidence.
 
-An explicit datum is `source_z` in **source coordinate units**, with a nonempty `source_reference` and no estimator. Estimation requires opt-in `strategy=estimate`, `estimator=lower-percentile.v1`, and both supplied datum fields null. Unit normalization preserves the source origin. The reader must not subtract datum; S3 converts/interprets it exactly once. This estimator ID is a declared target, not a claim that it ran in S1.
+An explicit datum is `source_z` in **source coordinate units**, with a nonempty `source_reference` and no estimator. Estimation requires opt-in `strategy=estimate`, `estimator=lowest-populated-bin.v1`, and both supplied datum fields null. Unit normalization preserves the source origin. The reader must not subtract datum; S3 converts/interprets it exactly once. This estimator ID is a declared target, not a claim that it ran in S1.
 
 Report versions are exact `treeq.run-report.v2`. All declared fields are required; unknown values use null plus a reason. Original file SHA-256 is top-level even if execution failed before XYZ parsing; completed lineage must repeat the same file identity. Pre-upload transport failures use public errors, not a fabricated report with a fake file hash.
 

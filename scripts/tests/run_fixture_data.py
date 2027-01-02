@@ -159,7 +159,7 @@ def corpus():
         "strategy": "estimate",
         "source_z": None,
         "source_reference": None,
-        "estimator": "lower-percentile.v1",
+        "estimator": "lowest-populated-bin.v1",
     }
     add("explicit_estimation_opt_in", "request", True, estimated)
     for name, mutate in [

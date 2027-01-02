@@ -22,8 +22,6 @@ Estimate opt-in: `lowest-populated-bin.v1` คือ `pipeline.single_tree.estim
 
 **ทำไมเลิกใช้ percentile 1:** ต้นไม้เดี่ยวมีจุดส่วนใหญ่อยู่ที่เรือนยอด จุดล่างสุด 1% จึงกินขึ้นไปตามลำต้น ค่ากลาง 0.42 m บนต้นไม้เบลเยียม 16 ต้น ทำให้ตัดระดับอกสูงเกินและวัดได้เล็กเกิน ([ผลตรวจ 2 มกราคม 2027](../audits/2027-01-02-full-review.md)) Fixture เดิมจับไม่ได้เพราะเป็นทรงกระบอกตรงที่ตัดตรงไหนก็ได้ขนาดเท่ากัน ตอนนี้มี fixture ที่โคนผายและลำต้นเรียวแล้ว
 
-**ชื่อใน request ยังไม่ตรงกับวิธีที่รัน:** contract ให้ request ระบุได้เฉพาะ `lower-percentile.v1` Snapshot จึงบันทึกแยกกันเป็น `datum.requested_estimator` (ที่ request ระบุ) และ `datum.method` (ที่รันจริง) จนกว่า contract จะแก้ชื่อ
-
 เรียก `segment_wood_leaf` หนึ่งครั้ง เป็น TLSeparation-inspired PCA heuristic ใน repo นี้ ไม่ใช่ implementation เต็มของงานตีพิมพ์ Parameters default: k=20, linearity≥0.45, planarity≤0.50, verticality≥0.55; ไม่มี RNG ภายใน Labels ต้องเป็น integer `(N,)` และอยู่ใน `0=wood, 1=leaf` เท่านั้น ตรวจ shape/codes ก่อนสร้าง mask ข้อมูลน้อยกว่า k เข้าสาขา all-wood ของ primitive เดิม บันทึก fallback และไม่ยอมให้ DBH ผ่านเป็นค่าจาก segmentation ที่เชื่อถือได้
 
 ## Raw fitting, QC และสถานะผล

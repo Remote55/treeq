@@ -313,7 +313,7 @@ export function RunWorkbench() {
                     disabled={busy}
                     onChange={() => updateDraft('datumStrategy', 'estimate')}
                   />
-                  <span>ยินยอมให้ estimate ด้วย lower-percentile.v1</span>
+                  <span>ให้ระบบประมาณระดับพื้นจากไฟล์</span>
                 </label>
               </div>
               {draft.datumStrategy === 'explicit' && (
@@ -347,7 +347,7 @@ export function RunWorkbench() {
               )}
               {draft.datumStrategy === 'estimate' && (
                 <p className="mt-3 rounded-lg bg-muted/60 p-3 text-xs leading-5 text-muted-foreground">
-                  ระบบจะบันทึกว่าใช้ percentile 1 ของจุดที่วิเคราะห์ได้เป็น datum estimate; ผลนี้ไม่ยืนยันว่าฐานต้นไม้ครบหรือเป็นระดับพื้นจริง
+                  ระบบใช้ความสูงต่ำสุดที่มีจุดอยู่มากพอเป็นระดับพื้น ถ้าไฟล์ไม่มีโคนต้น ค่านี้จะสูงกว่าพื้นจริงและขนาดที่วัดได้จะเล็กลง
                 </p>
               )}
             </fieldset>

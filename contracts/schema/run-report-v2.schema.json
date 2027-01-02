@@ -68,7 +68,7 @@
         "estimator": {
           "anyOf": [
             {
-              "const": "lower-percentile.v1",
+              "const": "lowest-populated-bin.v1",
               "type": "string"
             },
             {

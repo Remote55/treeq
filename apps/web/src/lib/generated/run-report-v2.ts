@@ -8,7 +8,7 @@ export const DatumDeclarationSchema = z.object({
   "strategy": z.enum(["explicit", "estimate"]),
   "source_z": z.union([z.number().finite().min(-9007199254740991).max(9007199254740991), z.null()]),
   "source_reference": z.union([z.string().refine((value) => [...value].length >= 1).refine((value) => [...value].length <= 500), z.null()]),
-  "estimator": z.union([z.literal("lower-percentile.v1"), z.null()]),
+  "estimator": z.union([z.literal("lowest-populated-bin.v1"), z.null()]),
 }).strict();
 export type DatumDeclaration = z.infer<typeof DatumDeclarationSchema>;
 

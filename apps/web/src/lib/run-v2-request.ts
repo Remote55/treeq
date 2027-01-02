@@ -67,7 +67,7 @@ export function buildRunRequest(draft: RunRequestDraft): RunRequest {
       strategy: 'estimate',
       source_z: null,
       source_reference: null,
-      estimator: 'lower-percentile.v1',
+      estimator: 'lowest-populated-bin.v1',
     };
   }
 
