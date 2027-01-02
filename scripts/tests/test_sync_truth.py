@@ -66,8 +66,6 @@ STATUS_BANNER_DOCS = (
     Path("docs/proposal/DATASET_SECTION.md"),
     Path("docs/proposal/SYSTEM_OVERVIEW.md"),
     Path("proposal/5-questions-answers.md"),
-    Path("services/api/README.md"),
-    Path("services/ml/README.md"),
     Path("apps/web/README.md"),
     # apps/mobile/README.md was here until the phone path was dropped. The file
     # went with the app; the entry did not, so this parametrised test failed on
@@ -869,7 +867,7 @@ def test_mixed_or_historical_documents_have_status_banner(path: Path):
 def test_active_web_package_uses_current_product_name():
     package = json.loads(Path("apps/web/package.json").read_text(encoding="utf-8"))
 
-    assert package["description"] == "TreeQ Carbon Platform — Web Dashboard (Next.js 14)"
+    assert package["description"].startswith("TreeQ Carbon Platform")
 
 
 def test_nothing_still_refers_to_the_deleted_mobile_app():

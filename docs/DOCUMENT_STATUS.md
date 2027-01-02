@@ -10,7 +10,7 @@
 4. `docs/ml/PIPELINE.md` — pipeline ตามโค้ดจริง
 5. `docs/ml/WOODLEAF_RESULTS.md` — experimental results และข้อจำกัด
 6. `docs/ml/ALLOMETRIC.md` — สมการ/coefficients พร้อมสถานะ TGO verification
-7. `README.md` และ `AGENTS.md` — orientation ที่ต้องสอดคล้องกับรายการข้างต้น
+7. `README.md`, `AGENTS.md`, `services/ml/README.md` และ `services/api/README.md` — orientation ที่ต้องสอดคล้องกับรายการข้างต้น
 
 ถ้าเอกสารขัดกับโค้ด ให้ยึดโค้ด; ถ้าเอกสารขัดกับตัวเลข/status ให้ยึด evidence manifest จนกว่าจะมี reviewed evidence ชุดใหม่
 
@@ -23,7 +23,7 @@ requires a separate reviewed default-switch decision.
 
 ## Mixed current/target — อ่าน banner ก่อนใช้
 
-- `services/api/README.md`, `services/ml/README.md`, `apps/web/README.md`
+- `apps/web/README.md`
 - `docs/ARCHITECTURE.md`, `docs/API.md`, `docs/DEPLOYMENT.md`, `docs/ROADMAP.md`
 
 เอกสารเหล่านี้มีรายละเอียดเป้าหมายปะปนกับส่วนที่ implement แล้ว จึงติดป้ายสถานะด้านบนและห้ามใช้เป็นหลักฐาน completion โดยลำพัง
