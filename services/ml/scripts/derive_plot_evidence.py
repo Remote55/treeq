@@ -30,7 +30,10 @@ from pipeline import plot_eval  # noqa: E402
 EVIDENCE = REPO_ROOT / "docs" / "evidence" / "plot_for_instance"
 DATASET = EVIDENCE / "dataset.json"
 RESULT = EVIDENCE / "result.json"
-DATA = ML_ROOT / "data" / "raw" / "for_instance_v2"
+#: Overridable so a clean worktree can be scored without a second 660 MB copy.
+DATA = Path(
+    os.environ.get("TREEQ_PLOT_DATA", ML_ROOT / "data" / "raw" / "for_instance_v2")
+)
 
 
 def _files() -> list[dict[str, Any]]:
