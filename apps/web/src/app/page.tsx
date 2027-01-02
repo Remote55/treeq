@@ -559,7 +559,7 @@ useEffect(() => {
           value={`${uploadPath.demolDbhMaeCm.toFixed(2)} ซม.`}
           note={
             `ต้นไม้จริงแยกเดี่ยวจากเบลเยียม ${uploadPath.demolFiles} ต้น ส่งผ่านเส้นทางเดียวกับไฟล์ที่อัปโหลด ค่านี้มาจาก ${uploadPath.demolTreesReported} ต้นที่ผ่านเกณฑ์คุณภาพการวัด ` +
-            `ถ้าบังคับให้ตอบทุกต้นจะเป็น ${demol65.dbhMaeCm.toFixed(2)} ซม.`
+            `อีกการทดสอบหนึ่งที่ 20,000 จุดต่อต้นและบังคับให้ตอบครบได้ ${demol65.dbhMaeCm.toFixed(2)} ซม.`
           }
         />
       </div>
