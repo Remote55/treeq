@@ -18,7 +18,7 @@ from typing import get_args
 
 import pytest
 
-from app.schemas.analyze import AnalyzeExcludedSegment, AnalyzeTree
+from app.schemas.analyze import AnalyzeExcludedSegment, AnalyzeTree, InputMode
 
 PIPELINE_MAIN = (
     Path(__file__).resolve().parents[3] / "services" / "ml" / "pipeline" / "main.py"
@@ -80,6 +80,19 @@ def test_the_schema_does_not_promise_codes_the_pipeline_cannot_produce():
     assert accepted <= emitted, (
         f"{sorted(accepted - emitted)} is documented here but the pipeline never emits it"
     )
+
+
+@needs_pipeline
+def test_both_sides_offer_the_same_input_modes():
+    """A mode only this side knows fails as a 502 after the upload; a mode only
+    the pipeline knows cannot be asked for."""
+    source = ast.parse(PIPELINE_MAIN.read_text(encoding="utf-8"))
+    literal = next(
+        node.value for node in source.body
+        if isinstance(node, ast.Assign) and ast.unparse(node.targets[0]) == "InputMode"
+    )
+    assert isinstance(literal, ast.Subscript)
+    assert set(ast.literal_eval(literal.slice)) == set(get_args(InputMode))
 
 
 def test_a_low_fit_quality_exclusion_deserialises():

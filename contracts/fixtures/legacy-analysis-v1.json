@@ -77,6 +77,10 @@
     {"name": "zero input cannot have fraction one", "valid": false, "set": {"metadata.n_input_points": 0, "metadata.n_source_points": 0, "metadata.analysed_point_fraction": 1, "trees": [], "diagnostics.excluded_segments": [], "summary.total_trees": 0, "summary.detected_trees": 0, "summary.measured_trees": 0, "summary.excluded_trees": 0}},
     {"name": "tree point count exceeds input", "valid": false, "set": {"trees.0.point_count": 101}},
     {"name": "exclusion stage contradicts reason", "valid": false, "set": {"diagnostics.excluded_segments.0.stage": "wood_leaf"}},
-    {"name": "unknown execution status", "valid": false, "set": {"metadata.status": "FAKE_SUCCESS"}}
+    {"name": "unknown execution status", "valid": false, "set": {"metadata.status": "FAKE_SUCCESS"}},
+    {"name": "single tree input mode", "valid": true, "set": {"metadata.input_mode": "single_tree"}},
+    {"name": "plot input mode", "valid": true, "set": {"metadata.input_mode": "plot"}},
+    {"name": "unrecorded input mode stays unknown", "valid": true, "set": {"metadata.input_mode": null}},
+    {"name": "unknown input mode", "valid": false, "set": {"metadata.input_mode": "auto"}}
   ]
 }

@@ -170,7 +170,7 @@ async def test_cancelled_request_keeps_worker_slot_and_files_until_worker_finish
     finish = threading.Event()
     paths = {}
 
-    def blocked_pipeline(input_path, *, segmented_ply_out, species):
+    def blocked_pipeline(input_path, *, input_mode, segmented_ply_out, species):
         paths.update(input=input_path, cloud=segmented_ply_out)
         segmented_ply_out.write_bytes(b"test-only-segmented-cloud")
         started.set()
@@ -183,6 +183,7 @@ async def test_cancelled_request_keeps_worker_slot_and_files_until_worker_finish
     monkeypatch.setattr(upload, "run_pipeline", blocked_pipeline)
     request = asyncio.create_task(upload.analyze_point_cloud(
         file=UploadFile(filename="tree.ply", file=io.BytesIO(PLY)), species=None,
+        input_mode="plot",
     ))
     try:
         await _wait_until(started.is_set)
@@ -196,6 +197,7 @@ async def test_cancelled_request_keeps_worker_slot_and_files_until_worker_finish
         with pytest.raises(HTTPException) as refused:
             await upload.analyze_point_cloud(
                 file=UploadFile(filename="next.ply", file=io.BytesIO(PLY)), species=None,
+                input_mode="plot",
             )
         assert refused.value.status_code == 503
     finally:
@@ -239,6 +241,7 @@ async def test_cancelled_request_before_thread_dispatch_returns_pending_slot(mon
         async with limiter:
             request = asyncio.create_task(upload.analyze_point_cloud(
                 file=UploadFile(filename="tree.ply", file=upload_data), species=None,
+                input_mode="plot",
             ))
             await _wait_until(lambda: fresh.in_flight == 1)
             request.cancel()
@@ -284,6 +287,7 @@ async def test_cancelled_dispatch_cannot_start_late_after_its_slot_was_returned(
     upload_data.seek(0)
     request = asyncio.create_task(upload.analyze_point_cloud(
         file=UploadFile(filename="tree.ply", file=upload_data), species=None,
+        input_mode="plot",
     ))
     try:
         await asyncio.wait_for(dispatch_ready.wait(), timeout=2)

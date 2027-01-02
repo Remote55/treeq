@@ -9,6 +9,7 @@ export const AnalyzeMetadataSchema = z.object({
   "git_commit": z.string(),
   "git_dirty": z.boolean(),
   "wood_leaf_backend": z.string(),
+  "input_mode": z.union([z.enum(["plot", "single_tree"]), z.null()]).optional(),
   "input_sha256": z.string().regex(new RegExp("^[0-9a-fA-F]{64}$")).refine((value) => [...value].length >= 64).refine((value) => [...value].length <= 64),
   "checkpoint_sha256": z.union([z.string().regex(new RegExp("^[0-9a-fA-F]{64}$")).refine((value) => [...value].length >= 64).refine((value) => [...value].length <= 64), z.null()]).optional(),
   "algorithms": z.record(z.string()),

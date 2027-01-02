@@ -10,6 +10,7 @@ import {
   fetchSegmentedCloud,
   isApiConfigured,
   type AnalyzeResponse,
+  type InputMode,
 } from '@/lib/api';
 import { AnalysisContractError } from '@/lib/analysis-contract';
 import { consumeRuntimeHandoff } from '@/lib/demo-runtime';
@@ -34,6 +35,21 @@ import { toResultViewModel } from '@/lib/result-view-model';
 
 const MAX_POINTS = 200_000;
 
+// Each hint says what the wrong answer does, because neither mistake raises an
+// error: one finds no trees, the other reports a whole plot as one tree.
+const INPUT_MODES: ReadonlyArray<{ value: InputMode; label: string; hint: string }> = [
+  {
+    value: 'single_tree',
+    label: 'ต้นไม้ต้นเดียว',
+    hint: 'ตัดมาเฉพาะต้นเดียวแล้ว ถ้ายังมีต้นอื่นติดมา ระบบจะนับรวมเป็นต้นเดียวและตัวเลขจะผิด',
+  },
+  {
+    value: 'plot',
+    label: 'ทั้งแปลง',
+    hint: 'มีหลายต้นและมีพื้นดินติดมาด้วย ถ้าในไฟล์มีแค่ต้นเดียว ระบบจะหาต้นไม้ไม่เจอ',
+  },
+];
+
 export default function ViewerPage() {
   const demoTree = useMemo(() => generateDemoTree({ seed: 42 }), []);
 
@@ -43,6 +59,8 @@ export default function ViewerPage() {
   // A species selects a catalogue density estimate; it does not measure this
   // tree's density or guarantee a particular improvement in carbon accuracy.
   const [species, setSpecies] = useState<string | null>(null);
+  // Null until the visitor answers. A wrong guess would not look like an error.
+  const [inputMode, setInputMode] = useState<InputMode | null>(null);
   const [speciesOptions, setSpeciesOptions] = useState<SpeciesOption[]>([]);
   const [fileName, setFileName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -73,6 +91,16 @@ export default function ViewerPage() {
   }, []);
 
   useEffect(() => () => { invalidatePending(); }, [invalidatePending]);
+
+  // For a change to what was asked about the same file. The numbers and the
+  // coloured picture on screen answered the previous question.
+  const discardAnalysis = useCallback(() => {
+    invalidatePending();
+    setAnalyzing(false);
+    setAnalysis(null);
+    setAnalyzeError(null);
+    setAnalysedCloud(null);
+  }, [invalidatePending]);
 
   // Whether a backend is reachable is a browser fact, not a build fact, so it
   // cannot be read during render without the server and the client disagreeing
@@ -119,6 +147,9 @@ export default function ViewerPage() {
     // for analysis as if it were the newly selected file.
     setFile(null);
     setHeaderNote(null);
+    // The answer described the previous file. Carried over, it could measure
+    // the next plot as one tree without anyone having said so.
+    setInputMode(null);
     try {
       const buffer = await f.arrayBuffer();
       if (generationRef.current !== generation) return;
@@ -164,6 +195,7 @@ export default function ViewerPage() {
     setAnalyzeError(null);
     setAnalysedCloud(null);
     setHeaderNote(null);
+    setInputMode(null);
     if (inputRef.current) inputRef.current.value = '';
   }, [invalidatePending]);
 
@@ -182,7 +214,7 @@ export default function ViewerPage() {
   }, []);
 
   const runAnalysis = useCallback(async () => {
-    if (!file || isLoading) return;
+    if (!file || !inputMode || isLoading) return;
     const generation = invalidatePending();
     const controller = new AbortController();
     analysisControllerRef.current = controller;
@@ -192,7 +224,7 @@ export default function ViewerPage() {
     setAnalysis(null);
     setAnalysedCloud(null);
     try {
-      const result = await analyzePointCloud(file, species, controller.signal);
+      const result = await analyzePointCloud(file, inputMode, species, controller.signal);
       if (!stillCurrent()) return;
       setAnalysis(result);
 
@@ -234,7 +266,7 @@ export default function ViewerPage() {
         analysisControllerRef.current = null;
       }
     }
-  }, [file, species, isLoading, invalidatePending]);
+  }, [file, inputMode, species, isLoading, invalidatePending]);
 
   return (
     <>
@@ -290,16 +322,11 @@ export default function ViewerPage() {
                 <p className="text-sm text-canopy">
                   {isLoading ? 'กำลังอ่านไฟล์…' : 'ลากไฟล์ .ply มาวางที่นี่ หรือ'}
                 </p>
-                {/* The pipeline runs watershed segmentation over a canopy height
-                    model (services/ml/pipeline/main.py:156) — it looks for
-                    ground, then separates trees. Handed a single isolated tree
-                    it finds one basin covering everything and reports a DBH
-                    several times too large, with nothing on screen to say so.
-                    Saying which input it wants is the cheapest guard there is. */}
                 <p className="max-w-md text-xs leading-relaxed text-canopy/80">
-                  ระบบนี้รับ<strong className="font-semibold text-forest-ink">แปลงป่าที่มีหลายต้น</strong>{' '}
-                  ไม่ใช่ต้นไม้ต้นเดียว — ถ้าใส่ไฟล์ต้นเดียวเข้ามา
-                  ค่าที่วัดได้จะผิดไปหลายเท่าโดยไม่มีอะไรเตือน
+                  ใช้ได้ทั้งไฟล์ที่มี
+                  <strong className="font-semibold text-forest-ink">ต้นไม้ต้นเดียว</strong>{' '}
+                  และไฟล์<strong className="font-semibold text-forest-ink">ทั้งแปลง</strong>{' '}
+                  เปิดไฟล์แล้วเลือกว่าเป็นแบบไหน
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-2">
                   <Button
@@ -400,13 +427,45 @@ export default function ViewerPage() {
                     gates exist to catch — just in copy instead of a number. */}
                 <CardDescription>
                   {apiReady
-                    ? 'ส่งไฟล์นี้เข้า backend → รัน pipeline (ground → tree → wood/leaf → QSM → allometric) → คืนค่าประมาณการคาร์บอนพร้อม provenance'
+                    ? 'ส่งไฟล์นี้ไปวิเคราะห์ แล้วคืนค่าประมาณการคาร์บอนพร้อมที่มาของตัวเลข'
                     : 'หน้านี้แสดง point cloud และป้ายกำกับลำต้น / ใบ / พื้นดินที่มีอยู่ในไฟล์ การแยกกลุ่มจุดใหม่และคำนวณคาร์บอนต้องเชื่อมต่อ backend'}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-5">
                 {apiReady ? (
                   <>
+                    <fieldset disabled={analyzing || isLoading}>
+                      <legend className="text-sm font-medium">
+                        ไฟล์นี้เป็นต้นไม้ต้นเดียวหรือทั้งแปลง
+                      </legend>
+                      <div className="mt-1.5 grid max-w-2xl gap-2 sm:grid-cols-2">
+                        {INPUT_MODES.map((option) => (
+                          <label
+                            key={option.value}
+                            className="flex cursor-pointer items-start gap-2 rounded-lg border border-hairline bg-paper p-3 text-sm has-[:checked]:border-moss"
+                          >
+                            <input
+                              type="radio"
+                              name="input-mode"
+                              value={option.value}
+                              checked={inputMode === option.value}
+                              onChange={() => {
+                                discardAnalysis();
+                                setInputMode(option.value);
+                              }}
+                              className="focus-ring mt-0.5 size-4 shrink-0 accent-primary"
+                            />
+                            <span>
+                              <span className="block font-medium">{option.label}</span>
+                              <span className="mt-0.5 block text-xs text-forest-ink/70">
+                                {option.hint}
+                              </span>
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+                    </fieldset>
+
                     {/* Keep unknown species available; a catalogue density is
                         an estimate, not a measurement of the uploaded tree. */}
                     {speciesOptions.length > 0 ? (
@@ -421,12 +480,8 @@ export default function ViewerPage() {
                           id="species-select"
                           value={species ?? ''}
                           onChange={(e) => {
-                            invalidatePending();
+                            discardAnalysis();
                             setSpecies(e.target.value || null);
-                            setAnalyzing(false);
-                            setAnalysis(null);
-                            setAnalyzeError(null);
-                            setAnalysedCloud(null);
                           }}
                           disabled={analyzing || isLoading}
                           className="w-full max-w-sm rounded-lg border border-hairline bg-paper px-3 py-2 text-sm"
@@ -446,13 +501,33 @@ export default function ViewerPage() {
                       </div>
                     ) : null}
 
-                    <Button type="button" onClick={runAnalysis} disabled={analyzing || isLoading || !file}>
+                    <Button
+                      type="button"
+                      onClick={runAnalysis}
+                      disabled={analyzing || isLoading || !file || !inputMode}
+                      aria-describedby={inputMode ? undefined : 'input-mode-needed'}
+                    >
                       {analyzing ? 'กำลังวิเคราะห์… (อาจใช้เวลาสักครู่)' : 'วิเคราะห์คาร์บอน'}
                     </Button>
+                    {inputMode ? null : (
+                      <p id="input-mode-needed" className="text-sm text-forest-ink/70">
+                        เลือกก่อนว่าไฟล์นี้เป็นต้นไม้ต้นเดียวหรือทั้งแปลง แล้วจึงวิเคราะห์ได้
+                      </p>
+                    )}
 
                     {analyzeError ? (
                       <p className="text-sm text-destructive" role="alert">
                         {analyzeError}
+                      </p>
+                    ) : null}
+
+                    {inputMode === 'plot' && analysis?.trees.length === 0 ? (
+                      <p
+                        className="rounded-xl border border-evidence-amber bg-gallery-ivory p-3.5 text-sm text-deep-forest"
+                        role="status"
+                      >
+                        วัดต้นไม้ในไฟล์นี้ไม่ได้เลยเมื่อวิเคราะห์แบบทั้งแปลง
+                        ถ้าในไฟล์มีต้นไม้ต้นเดียว ให้เลือก “ต้นไม้ต้นเดียว” ด้านบนแล้ววิเคราะห์อีกครั้ง
                       </p>
                     ) : null}
                   </>

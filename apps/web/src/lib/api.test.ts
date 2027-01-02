@@ -214,7 +214,7 @@ describe('credential destination boundary', () => {
     const { analyzePointCloud, fetchSegmentedCloud } = await import('./api');
     const controller = new AbortController();
 
-    await analyzePointCloud(new File(['ply'], 'plot.ply'), 'Tectona grandis', controller.signal);
+    await analyzePointCloud(new File(['ply'], 'plot.ply'), 'plot', 'Tectona grandis', controller.signal);
     await fetchSegmentedCloud('fake-cloud-id', controller.signal);
 
     expect(fetchMock.mock.calls.map(([, options]) => options.signal)).toEqual([
@@ -239,7 +239,7 @@ describe("analyzePointCloud", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const file = new File([new Uint8Array([1, 2, 3])], "plot.ply");
-    const result = await analyzePointCloud(file);
+    const result = await analyzePointCloud(file, 'plot');
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit];
@@ -248,6 +248,41 @@ describe("analyzePointCloud", () => {
     expect(init.body).toBeInstanceOf(FormData);
     expect(result.summary.total_trees).toBe(1);
   });
+
+  it("sends what the file holds, and the species only when one is named", async () => {
+    const measured = (input_mode: string) => ({
+      ...fixtures.base, metadata: { ...fixtures.base.metadata, input_mode },
+    });
+    const fetchMock = vi.fn(async (_url: URL, init: RequestInit) => ({
+      ok: true, status: 200,
+      json: async () => measured(String((init.body as FormData).get("input_mode"))),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const file = new File(["ply"], "tree.ply");
+    const result = await analyzePointCloud(file, "single_tree");
+    await analyzePointCloud(file, "plot", "Tectona grandis");
+
+    const forms = fetchMock.mock.calls.map(([, init]) => init.body as FormData);
+    expect(forms.map((form) => form.get("input_mode"))).toEqual(["single_tree", "plot"]);
+    expect(forms.map((form) => form.get("species"))).toEqual([null, "Tectona grandis"]);
+    expect(result.metadata.input_mode).toBe("single_tree");
+  });
+
+  // An API from before the field ignores it, runs the plot path and answers 200.
+  // The site and the API are deployed apart, so this pairing does happen.
+  it.each([undefined, null, "plot"])(
+    "refuses a single-tree answer that was measured as %s", async (input_mode) => {
+      vi.stubGlobal("fetch", vi.fn(async () => ({
+        ok: true, status: 200,
+        json: async () => ({
+          ...fixtures.base, metadata: { ...fixtures.base.metadata, input_mode },
+        }),
+      })));
+      await expect(analyzePointCloud(new File(["ply"], "tree.ply"), "single_tree"))
+        .rejects.toThrow("Analysis response was invalid.");
+    },
+  );
 
   it("throws ApiError on a non-ok response", async () => {
     const fetchMock = vi.fn(async () => ({
@@ -259,7 +294,7 @@ describe("analyzePointCloud", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const file = new File([new Uint8Array([1])], "photo.jpg");
-    await expect(analyzePointCloud(file)).rejects.toThrowError(/API Error 400/);
+    await expect(analyzePointCloud(file, 'plot')).rejects.toThrowError(/API Error 400/);
   });
 
   it.each([{}, null, { ...fixtures.base, summary: { ...fixtures.base.summary, total_trees: 99 } }])(
@@ -267,7 +302,7 @@ describe("analyzePointCloud", () => {
       vi.stubGlobal('fetch', vi.fn(async () => ({
         ok: true, status: 200, json: async () => payload,
       })));
-      await expect(analyzePointCloud(new File(['ply'], 'plot.ply')))
+      await expect(analyzePointCloud(new File(['ply'], 'plot.ply'), 'plot'))
         .rejects.toThrow('Analysis response was invalid.');
     },
   );
@@ -277,7 +312,7 @@ describe("analyzePointCloud", () => {
       ok: true, status: 200,
       json: async () => { throw new SyntaxError('private-response-text'); },
     })));
-    await expect(analyzePointCloud(new File(['ply'], 'plot.ply')))
+    await expect(analyzePointCloud(new File(['ply'], 'plot.ply'), 'plot'))
       .rejects.toThrow('Analysis response was invalid.');
   });
 });
@@ -315,7 +350,7 @@ describe("backend resolution", () => {
     stubBrowser({ endpoint: TUNNEL, token: TOKEN });
     const fetchMock = stubOkFetch();
 
-    await analyzePointCloud(new File([new Uint8Array([1])], "plot.ply"));
+    await analyzePointCloud(new File([new Uint8Array([1])], "plot.ply"), "plot");
 
     const [url] = fetchMock.mock.calls[0] as unknown as [URL];
     expect(url.origin).toBe(TUNNEL);
@@ -325,7 +360,7 @@ describe("backend resolution", () => {
     stubBrowser({ endpoint: TUNNEL, token: TOKEN });
     const fetchMock = stubOkFetch();
 
-    await analyzePointCloud(new File([new Uint8Array([1])], "plot.ply"));
+    await analyzePointCloud(new File([new Uint8Array([1])], "plot.ply"), "plot");
 
     const [, init] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit];
     expect(new Headers(init.headers).get("x-treeq-demo-token")).toBe(TOKEN);
@@ -338,7 +373,7 @@ describe("backend resolution", () => {
     stubBrowser();
     const fetchMock = stubOkFetch();
 
-    await analyzePointCloud(new File([new Uint8Array([1])], "plot.ply"));
+    await analyzePointCloud(new File([new Uint8Array([1])], "plot.ply"), "plot");
 
     const [, init] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit];
     expect(new Headers(init.headers).has("x-treeq-demo-token")).toBe(false);
@@ -356,7 +391,7 @@ describe("backend resolution", () => {
     stubBrowser({ endpoint: "https://attacker.test", token: TOKEN });
     const fetchMock = stubOkFetch();
 
-    await analyzePointCloud(new File([new Uint8Array([1])], "plot.ply"));
+    await analyzePointCloud(new File([new Uint8Array([1])], "plot.ply"), "plot");
 
     const [url, init] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit];
     expect(url.origin).not.toBe("https://attacker.test");

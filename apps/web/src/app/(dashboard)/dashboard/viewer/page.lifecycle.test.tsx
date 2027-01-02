@@ -86,6 +86,13 @@ function file(name: string, contents: Promise<ArrayBuffer>): File {
 function result(id = 'segmented-A') {
   return AnalyzeResponseSchema.parse({ ...contractFixtures.base, segmented_cloud_id: id });
 }
+function emptyResult() {
+  return AnalyzeResponseSchema.parse({
+    ...contractFixtures.base,
+    summary: { total_trees: 0, total_carbon_kg: 0, total_co2eq_kg: 0 },
+    trees: [], diagnostics: null,
+  });
+}
 type Node = { type: unknown; props: Record<string, unknown> };
 function find(node: unknown, predicate: (node: Node) => boolean): Node | undefined {
   if (Array.isArray(node)) {
@@ -104,6 +111,17 @@ async function select(next: File) {
   const input = find(render(), (node) => node.type === 'input')!;
   (input.props.onChange as (event: unknown) => void)({ target: { files: [next] } });
   await flush();
+}
+function radio(mode: 'plot' | 'single_tree') {
+  return find(render(), (node) => node.type === 'input' && node.props.value === mode)!;
+}
+function choose(mode: 'plot' | 'single_tree') {
+  (radio(mode).props.onChange as () => void)();
+}
+/** Load a file and say what it holds, which is what analysis now waits for. */
+async function open(next: File, mode: 'plot' | 'single_tree' = 'plot') {
+  await select(next);
+  choose(mode);
 }
 function analyze() {
   const button = find(render(), (node) => node.type === 'button' && String(node.props.children).includes('วิเคราะห์คาร์บอน'))!;
@@ -128,7 +146,7 @@ describe('viewer active input and run ownership', () => {
     calls.analyze.mockImplementationOnce(async () => parseAnalyzeResponse({
       operator_detail: 'PRIVATE_OPERATOR_PATH',
     }));
-    await select(file('A.ply', Promise.resolve(bytes(1))));
+    await open(file('A.ply', Promise.resolve(bytes(1))));
     await analyze();
 
     const tree = render();
@@ -143,7 +161,7 @@ describe('viewer active input and run ownership', () => {
 
   it('still describes a transport failure as a connection problem', async () => {
     calls.analyze.mockRejectedValueOnce(new TypeError('Failed to fetch'));
-    await select(file('A.ply', Promise.resolve(bytes(1))));
+    await open(file('A.ply', Promise.resolve(bytes(1))));
     await analyze();
 
     const message = find(render(), (node) => node.props.role === 'alert')!.props.children;
@@ -154,7 +172,7 @@ describe('viewer active input and run ownership', () => {
   it('discards analysis A when file B becomes active, even if the request ignores abort', async () => {
     const pending = deferred<ReturnType<typeof result>>();
     calls.analyze.mockReturnValueOnce(pending.promise);
-    await select(file('A.ply', Promise.resolve(bytes(1))));
+    await open(file('A.ply', Promise.resolve(bytes(1))));
     const running = analyze();
     await select(file('B.ply', Promise.resolve(bytes(2))));
     pending.resolve(result()); await running;
@@ -162,14 +180,14 @@ describe('viewer active input and run ownership', () => {
     expect(stage().analysed).toBe(false);
     expect((stage().positions as Float32Array)[0]).toBe(2);
     expect(calls.segmented).not.toHaveBeenCalled();
-    expect(calls.analyze.mock.calls[0][2]?.aborted).toBe(true);
+    expect(calls.analyze.mock.calls[0][3]?.aborted).toBe(true);
   });
 
   it('discards segmented A that finishes after loading B', async () => {
     const download = deferred<ArrayBuffer>();
     calls.analyze.mockResolvedValueOnce(result());
     calls.segmented.mockReturnValueOnce(download.promise);
-    await select(file('A.ply', Promise.resolve(bytes(1))));
+    await open(file('A.ply', Promise.resolve(bytes(1))));
     const running = analyze(); await flush();
     expect(stage().analysed).toBe(true);
     await select(file('B.ply', Promise.resolve(bytes(2))));
@@ -191,7 +209,7 @@ describe('viewer active input and run ownership', () => {
   it('reset invalidates both pending file reads and a pending analysis', async () => {
     const pending = deferred<ReturnType<typeof result>>();
     calls.analyze.mockReturnValueOnce(pending.promise);
-    await select(file('A.ply', Promise.resolve(bytes(1))));
+    await open(file('A.ply', Promise.resolve(bytes(1))));
     const running = analyze();
     reset(); pending.resolve(result()); await running;
     expect(stage().analysed).toBe(false);
@@ -205,7 +223,7 @@ describe('viewer active input and run ownership', () => {
 
   it('clears completed results and classified points when species changes', async () => {
     calls.analyze.mockResolvedValueOnce(result());
-    await select(file('A.ply', Promise.resolve(bytes(1)))); await analyze();
+    await open(file('A.ply', Promise.resolve(bytes(1)))); await analyze();
     expect(stage().analysed).toBe(true);
     const selectNode = find(render(), (node) => node.type === 'select')!;
     (selectNode.props.onChange as (event: unknown) => void)({ target: { value: 'Tectona grandis' } });
@@ -216,16 +234,106 @@ describe('viewer active input and run ownership', () => {
   it('does not publish a stale error and aborts pending transport on unmount', async () => {
     const pending = deferred<ReturnType<typeof result>>();
     calls.analyze.mockReturnValueOnce(pending.promise);
-    await select(file('A.ply', Promise.resolve(bytes(1))));
+    await open(file('A.ply', Promise.resolve(bytes(1))));
     const running = analyze();
     await select(file('B.ply', Promise.resolve(bytes(2))));
     pending.reject(new Error('old network error')); await running;
     expect(find(render(), (node) => node.props.role === 'alert')).toBeUndefined();
     const second = deferred<ReturnType<typeof result>>();
     calls.analyze.mockReturnValueOnce(second.promise);
+    choose('plot');
     const active = analyze(); host.unmount();
-    expect(calls.analyze.mock.calls[1][2]?.aborted).toBe(true);
+    expect(calls.analyze.mock.calls[1][3]?.aborted).toBe(true);
     second.resolve(result()); await active;
     expect(calls.segmented).not.toHaveBeenCalled();
+  });
+});
+
+describe('saying whether the file is one tree or a plot', () => {
+  const analyzeButton = () => find(render(), (node) =>
+    node.type === 'button' && String(node.props.children).includes('วิเคราะห์คาร์บอน'))!;
+  const otherChoiceNote = () => find(render(), (node) =>
+    node.props.role === 'status' && JSON.stringify(node.props.children).includes('ต้นไม้ต้นเดียว'));
+
+  it('starts unanswered and will not send the file until it is', async () => {
+    await select(file('A.ply', Promise.resolve(bytes(1))));
+
+    expect(radio('plot').props.checked).toBe(false);
+    expect(radio('single_tree').props.checked).toBe(false);
+    expect(analyzeButton().props.disabled).toBe(true);
+    const reason = find(render(), (node) => node.props.id === analyzeButton().props['aria-describedby']);
+    expect(reason?.props.children).toContain('ต้นไม้ต้นเดียวหรือทั้งแปลง');
+    await analyze();
+    expect(calls.analyze).not.toHaveBeenCalled();
+  });
+
+  it('is one labelled group of radio buttons', async () => {
+    await select(file('A.ply', Promise.resolve(bytes(1))));
+
+    const group = find(render(), (node) => node.type === 'fieldset')!;
+    expect(find(group, (node) => node.type === 'legend')!.props.children)
+      .toBe('ไฟล์นี้เป็นต้นไม้ต้นเดียวหรือทั้งแปลง');
+    for (const mode of ['single_tree', 'plot'] as const) {
+      const option = find(group, (node) => node.type === 'label'
+        && find(node, (child) => child.props.value === mode) !== undefined);
+      expect(option).toBeDefined();
+      expect(radio(mode).props).toMatchObject({ type: 'radio', name: 'input-mode' });
+    }
+  });
+
+  it('sends the answer it was given', async () => {
+    calls.analyze.mockResolvedValue(result());
+    await open(file('A.ply', Promise.resolve(bytes(1))), 'single_tree');
+    await analyze();
+    expect(calls.analyze.mock.calls[0][1]).toBe('single_tree');
+    choose('plot');
+    await analyze();
+    expect(calls.analyze.mock.calls[1][1]).toBe('plot');
+  });
+
+  it('drops a finished result and its picture when the answer changes', async () => {
+    calls.analyze.mockResolvedValueOnce(result());
+    await open(file('A.ply', Promise.resolve(bytes(1)))); await analyze();
+    expect(stage().analysed).toBe(true);
+    expect((stage().positions as Float32Array)[0]).toBe(3);
+    choose('single_tree');
+    expect(stage().analysed).toBe(false);
+    expect((stage().positions as Float32Array)[0]).toBe(1);
+  });
+
+  it('ignores a running analysis that finishes after the answer changed', async () => {
+    const pending = deferred<ReturnType<typeof result>>();
+    calls.analyze.mockReturnValueOnce(pending.promise);
+    await open(file('A.ply', Promise.resolve(bytes(1))));
+    const running = analyze();
+    choose('single_tree');
+    pending.resolve(result()); await running;
+    expect(stage().analysed).toBe(false);
+    expect(calls.analyze.mock.calls[0][3]?.aborted).toBe(true);
+    expect(calls.segmented).not.toHaveBeenCalled();
+  });
+
+  it('asks again for the next file instead of carrying the answer over', async () => {
+    await open(file('A.ply', Promise.resolve(bytes(1))), 'single_tree');
+    await select(file('B.ply', Promise.resolve(bytes(2))));
+    expect(radio('single_tree').props.checked).toBe(false);
+    expect(analyzeButton().props.disabled).toBe(true);
+  });
+
+  it('points to the other choice when a plot analysis finds no trees', async () => {
+    calls.analyze.mockResolvedValue(emptyResult());
+    await open(file('A.ply', Promise.resolve(bytes(1))), 'plot'); await analyze();
+    expect(otherChoiceNote()).toBeDefined();
+
+    choose('single_tree');
+    expect(otherChoiceNote()).toBeUndefined();
+    await analyze();
+    expect(otherChoiceNote()).toBeUndefined();
+  });
+
+  it('says nothing of the kind when the plot did have trees', async () => {
+    calls.analyze.mockResolvedValueOnce(result());
+    await open(file('A.ply', Promise.resolve(bytes(1))), 'plot'); await analyze();
+    expect(otherChoiceNote()).toBeUndefined();
   });
 });

@@ -26,7 +26,7 @@ from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from app.core.config import settings
-from app.schemas.analyze import AnalyzeResponse
+from app.schemas.analyze import AnalyzeResponse, InputMode
 from app.services import analysis_slots, segmented_cloud_store, species_catalogue
 from app.services.legacy_assessment import build_legacy_assessment
 from app.services.pipeline_runner import PipelineError, redact_operator_detail, run_pipeline
@@ -37,7 +37,7 @@ logger = logging.getLogger(__name__)
 
 
 def _run_pipeline_on_bytes(
-    data: bytes, ext: str, species: str | None = None
+    data: bytes, ext: str, species: str | None = None, input_mode: InputMode = "plot"
 ) -> dict[str, Any]:
     """Persist bytes to a temp file, run the pipeline, clean up. Blocking — run
     in a threadpool from async endpoints.
@@ -51,7 +51,9 @@ def _run_pipeline_on_bytes(
         tmp_path = Path(tf.name)
     cloud_id, cloud_path = segmented_cloud_store.store.reserve()
     try:
-        raw_result = run_pipeline(tmp_path, segmented_ply_out=cloud_path, species=species)
+        raw_result = run_pipeline(
+            tmp_path, input_mode=input_mode, segmented_ply_out=cloud_path, species=species
+        )
         if isinstance(raw_result, dict):
             # Reporting policy is derived here, never delegated to the producer.
             raw_result = {key: value for key, value in raw_result.items() if key != "assessment"}
@@ -86,21 +88,24 @@ async def analyze_point_cloud(
             "this is not density measured from the uploaded tree or a guaranteed error reduction."
         ),
     ),
+    input_mode: InputMode = Form(
+        default="plot",
+        description=(
+            "What the file holds: 'plot' for several trees with ground around them, "
+            "'single_tree' for one tree cropped on its own. Never guessed from the points: one "
+            "tree sent as 'plot' measures nothing, and a plot sent as 'single_tree' can come "
+            "back as one plausible tree."
+        ),
+    ),
 ) -> AnalyzeResponse:
     """Upload a point-cloud file, run the full pipeline, return carbon results.
 
     Runs the pipeline and returns the full result. Concurrency is capped by
     MAX_CONCURRENT_ANALYSES; a caller arriving when every slot is busy gets 503.
     """
-    # The smaller of the two, always. This route is unauthenticated and runs a
-    # multi-minute subprocess, and ingestion buffers roughly twice the file, so
-    # the 500 MB general limit was never a limit this endpoint could survive -
-    # it applied only when demo mode was off, which is exactly the configuration
-    # a public deployment runs. Demo mode may lower the cap; it may not raise it.
-    max_bytes = min(
-        settings.TREEQ_DEMO_MAX_UPLOAD_SIZE_BYTES, settings.MAX_UPLOAD_SIZE_BYTES
-    )
-    data = await read_upload_limited(file, max_bytes)
+    # The same cap the middleware already held the request body to, checked again
+    # on the file itself. Demo mode may lower it; it may not raise it.
+    data = await read_upload_limited(file, settings.ANALYZE_UPLOAD_CAP_BYTES)
     ext = validate_upload(file.filename, data)
 
     # A name the catalogue does not know is refused rather than ignored. Falling
@@ -140,7 +145,7 @@ async def analyze_point_cloud(
                 raise PipelineError(operator_detail="Analysis cancelled before worker start")
             worker_started = True
         try:
-            return _run_pipeline_on_bytes(data, ext, chosen)
+            return _run_pipeline_on_bytes(data, ext, chosen, input_mode)
         finally:
             # Native asyncio cancellation does not stop a running thread or
             # its subprocess. The worker retains its permit through pipeline

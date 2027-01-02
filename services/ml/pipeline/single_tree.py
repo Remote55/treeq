@@ -11,13 +11,15 @@ callable from anywhere else. This is that recipe as an ordinary function, plus
 the one thing an isolated cloud needs that a plot does not: somewhere to put
 z = 0.
 
-Reached by any upload that is one tree rather than a stand.
+Reached through ``pipeline.main`` with ``input_mode="single_tree"``, which the
+CLI, the API and the web viewer all pass on. The caller always says which mode
+it wants; nothing here or there guesses it from the points.
 """
 
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from numbers import Integral, Real
 from typing import Literal
 
@@ -39,6 +41,16 @@ MAX_GROUND_BINS = 100_000
 
 ExclusionReason = Literal["EMPTY_CLOUD", "WOOD_EMPTY", "QSM_INVALID", "QSM_LOW_FIT_QUALITY"]
 
+#: Where this recipe departs from provenance.ALGORITHM_MAP, which describes the
+#: plot path. Skipped steps are named rather than left out, so a reader can tell
+#: "did not run" from "was not recorded".
+ALGORITHMS = {
+    "ground_segmentation": "not_run",
+    "height_normalization": "lowest_populated_bin_shift",
+    "chm": "not_run",
+    "tree_segmentation": "not_run",
+}
+
 
 @dataclass(frozen=True)
 class SingleTreeResult:
@@ -55,6 +67,12 @@ class SingleTreeResult:
     wood_point_count: int
     carbon: allometric.CarbonResult | None
     excluded_reason: ExclusionReason | None = None
+    crown_resolved_fraction: float | None = None
+    #: Wood/leaf class of every input point, in input order - the labels the
+    #: numbers above were taken from, so a picture can be drawn from them
+    #: instead of from a second segmenter pass. Kept when the tree is excluded:
+    #: it was still seen. None only for an empty cloud.
+    labels: np.ndarray | None = field(default=None, repr=False, compare=False)
 
     @property
     def measured(self) -> bool:
@@ -196,17 +214,22 @@ def measure_single_tree(
     labels = segmenter.segment(normalised)
     wood = normalised[labels == wood_leaf_separation.WOOD]
     if len(wood) == 0:
-        return excluded("WOOD_EMPTY", ground_datum_m=datum)
+        return excluded("WOOD_EMPTY", ground_datum_m=datum, labels=labels)
 
     measurement = qsm.compute_qsm(wood, seed=seed)
     if measurement.dbh_cm <= 0 or measurement.height_m <= 0:
-        return excluded("QSM_INVALID", ground_datum_m=datum, wood_point_count=len(wood))
+        return excluded(
+            "QSM_INVALID", ground_datum_m=datum, wood_point_count=len(wood), labels=labels
+        )
     if measurement.model_quality < qsm.MIN_DBH_FIT_QUALITY:
         # Same bar as the plot path. A circle that does not describe the stem
         # produces a diameter, and reporting it is how one tree contributes a
         # 90 cm error to a cohort whose typical error is about 1 cm.
         return excluded(
-            "QSM_LOW_FIT_QUALITY", ground_datum_m=datum, wood_point_count=len(wood)
+            "QSM_LOW_FIT_QUALITY",
+            ground_datum_m=datum,
+            wood_point_count=len(wood),
+            labels=labels,
         )
 
     carbon = allometric.calculate_carbon(
@@ -226,4 +249,6 @@ def measure_single_tree(
         point_count=len(points),
         wood_point_count=len(wood),
         carbon=carbon,
+        crown_resolved_fraction=measurement.crown_resolved_fraction,
+        labels=labels,
     )

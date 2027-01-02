@@ -2,6 +2,7 @@
 
 CLI usage:
     python -m pipeline.main process --input plot.las --output results.json
+    python -m pipeline.main process --input tree.ply --input-mode single_tree
     python -m pipeline.main process --input plot.las --backend pointnet --model woodleaf_pn2.pt
 
 Programmatic:
@@ -12,9 +13,10 @@ Programmatic:
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, get_args
 
 import click
 import numpy as np
@@ -27,7 +29,16 @@ from pipeline.provenance import (
     resolve_git_commit,
 )
 
+if TYPE_CHECKING:
+    from pipeline.allometric import CarbonResult
+
 PIPELINE_VERSION = "0.4.0"
+
+#: What the input file holds. The caller has to say, and this is never guessed,
+#: because a wrong answer does not announce itself. The plot path finds nothing
+#: in a lone tree. The single-tree path is worse: handed a whole plot it can fit
+#: one stem perfectly well and report it, at full fit quality, as the only tree.
+InputMode = Literal["plot", "single_tree"]
 
 # Class code for "ground, or not claimed by any tree" in the segmented PLY the
 # viewer reads. Wood (0) and leaf (1) come from wood_leaf_separation; this third
@@ -132,35 +143,74 @@ def pipeline_result_to_dict(result: PipelineResult) -> dict[str, Any]:
     }
 
 
-def process_points(
+@dataclass
+class _Measurement:
+    """What either input mode hands back to be reported in the one shared shape."""
+
+    trees: list[TreeResult]
+    diagnostics: PipelineDiagnostics
+    detected: int
+    algorithms: dict[str, str]
+    #: Class per input point for the viewer, or None when no PLY was asked for.
+    classes: np.ndarray | None
+
+
+def _tree_result(
+    *,
+    tree_id: int,
+    species_sci: str | None,
+    points: np.ndarray,
+    dbh_cm: float,
+    height_m: float,
+    volume_m3: float,
+    fit_quality: float,
+    crown_resolved_fraction: float | None,
+    carbon: CarbonResult,
+) -> TreeResult:
+    """Round one measured tree for the report, the same way in both modes."""
+    return TreeResult(
+        tree_id=tree_id,
+        species_sci=species_sci,
+        dbh_cm=round(dbh_cm, 2),
+        height_m=round(height_m, 2),
+        volume_m3=round(volume_m3, 4),
+        biomass_kg=round(carbon.biomass_kg, 2),
+        carbon_kg=round(carbon.carbon_kg, 2),
+        co2eq_kg=round(carbon.co2eq_kg, 2),
+        co2eq_low_kg=round(carbon.co2eq_low_kg, 2),
+        co2eq_high_kg=round(carbon.co2eq_high_kg, 2),
+        uncertainty_basis=carbon.uncertainty_basis,
+        co2eq_volume_route_kg=(
+            None if carbon.co2eq_volume_route_kg is None
+            else round(carbon.co2eq_volume_route_kg, 2)
+        ),
+        method_disagreement=(
+            None if carbon.method_disagreement is None
+            else round(carbon.method_disagreement, 4)
+        ),
+        dbh_fit_quality=round(fit_quality, 4),
+        crown_resolved_fraction=(
+            None if crown_resolved_fraction is None
+            else round(crown_resolved_fraction, 4)
+        ),
+        location={
+            "x": round(float(points[:, 0].mean()), 3),
+            "y": round(float(points[:, 1].mean()), 3),
+        },
+        point_count=len(points),
+    )
+
+
+def _measure_plot(
     points: np.ndarray,
     *,
-    wood_leaf_backend: str = "tlsep",
-    model_path: str | None = None,
-    default_species: str | None = None,
-    segmented_ply_out: str | None = None,
-    n_source_points: int | None = None,
-    progress_callback: Any = None,
-) -> PipelineResult:
-    """Run the pipeline on an in-memory (N, 3) point cloud.
-
-    Steps: ground classification -> height normalization -> CHM -> tree
-    detection -> (per tree) wood/leaf -> QSM -> allometric carbon.
-    (Species classification is Phase 2; `default_species` selects the
-    allometric equation, else the Chave pantropical fallback is used.)
-
-    Args:
-        points: (N, 3) raw XYZ
-        wood_leaf_backend: "tlsep" (PCA, default) or "pointnet" (needs model_path)
-        model_path: PointNet++ checkpoint when backend="pointnet"
-        default_species: scientific name for the allometric equation
-        segmented_ply_out: optional path to write a per-point segmented PLY
-            (whole plot: ground=2, non-ground split wood=0/leaf=1) for the viewer
-        n_source_points: how many points the source file held, when `points` is
-            a thinned copy of it. Defaults to len(points), which is the truth
-            for a caller that did not decimate.
-        progress_callback: optional callable(stage: str, pct: int)
-    """
+    wood_leaf_backend: str,
+    model_path: str | None,
+    default_species: str | None,
+    want_classes: bool,
+    progress: Callable[[str, int], None],
+) -> _Measurement:
+    """Find the trees in a plot and measure each one."""
     from pipeline import (
         allometric,
         canopy_height_model,
@@ -171,36 +221,23 @@ def process_points(
         wood_leaf_separation,
     )
 
-    def _p(stage: str, pct: int) -> None:
-        if progress_callback:
-            progress_callback(stage, pct)
-
-    # Resolved before any work, not while building the result. These shell out
-    # to git, and an image with no .git and no git binary therefore failed after
-    # the whole analysis had run - minutes of compute discarded to report a
-    # misconfiguration that was knowable at the first line. A run that cannot
-    # say which code produced it should not start.
-    repo_root = Path(__file__).resolve().parents[3]
-    git_commit = resolve_git_commit(repo_root)
-    git_dirty = git_worktree_dirty(repo_root)
-
-    _p("ground_classification", 10)
+    progress("ground_classification", 10)
     ground_mask = ground_classification.classify_ground_array(points)
 
-    _p("height_normalization", 25)
+    progress("height_normalization", 25)
     norm = height_normalization.normalize_height_array(points, ground_mask)
 
-    _p("canopy_height_model", 35)
+    progress("canopy_height_model", 35)
     chm, transform = canopy_height_model.compute_chm_array(norm, resolution=0.5, min_height=0.5)
 
-    _p("tree_segmentation", 45)
+    progress("tree_segmentation", 45)
     labels_2d = tree_segmentation.watershed_segmentation(chm, min_height=3.0, min_distance=5)
     # min_height=0.2 (not the 1.5 default) so the breast-height slice (1.3 m)
     # survives — otherwise QSM can't measure DBH and every tree is dropped.
     tree_ids = tree_segmentation.assign_points_to_trees(norm, labels_2d, transform, min_height=0.2)
     tree_clouds = tree_segmentation.extract_tree_points(norm, tree_ids)
 
-    _p("wood_leaf_separation", 60)
+    progress("wood_leaf_separation", 60)
     segmenter = wood_leaf_separation.WoodLeafSegmenter(
         model_path=model_path, backend=wood_leaf_backend
     )
@@ -214,7 +251,7 @@ def process_points(
     # below rather than recomputed. Ground and anything the tree assignment did
     # not claim stay GROUND: unseen is not a class to guess at.
     plot_classes = (
-        np.full(len(points), GROUND_CLASS, dtype=np.uint8) if segmented_ply_out else None
+        np.full(len(points), GROUND_CLASS, dtype=np.uint8) if want_classes else None
     )
 
     for tid in sorted(tree_clouds):
@@ -262,39 +299,153 @@ def process_points(
             # the same carbon - see CarbonResult.co2eq_volume_route_kg.
             volume_m3=q.total_volume_m3,
         )
-        cx, cy = float(tree_pts[:, 0].mean()), float(tree_pts[:, 1].mean())
         trees.append(
-            TreeResult(
+            _tree_result(
                 tree_id=int(tid),
                 species_sci=default_species,
-                dbh_cm=round(q.dbh_cm, 2),
-                height_m=round(q.height_m, 2),
-                volume_m3=round(q.total_volume_m3, 4),
-                biomass_kg=round(carbon.biomass_kg, 2),
-                carbon_kg=round(carbon.carbon_kg, 2),
-                co2eq_kg=round(carbon.co2eq_kg, 2),
-                co2eq_low_kg=round(carbon.co2eq_low_kg, 2),
-                co2eq_high_kg=round(carbon.co2eq_high_kg, 2),
-                uncertainty_basis=carbon.uncertainty_basis,
-                co2eq_volume_route_kg=(
-                    None if carbon.co2eq_volume_route_kg is None
-                    else round(carbon.co2eq_volume_route_kg, 2)
-                ),
-                method_disagreement=(
-                    None if carbon.method_disagreement is None
-                    else round(carbon.method_disagreement, 4)
-                ),
-                dbh_fit_quality=round(q.model_quality, 4),
-                crown_resolved_fraction=(
-                    None if q.crown_resolved_fraction is None
-                    else round(q.crown_resolved_fraction, 4)
-                ),
-                location={"x": round(cx, 3), "y": round(cy, 3)},
-                point_count=len(tree_pts),
+                points=tree_pts,
+                dbh_cm=q.dbh_cm,
+                height_m=q.height_m,
+                volume_m3=q.total_volume_m3,
+                fit_quality=q.model_quality,
+                crown_resolved_fraction=q.crown_resolved_fraction,
+                carbon=carbon,
             )
         )
 
-    if segmented_ply_out and plot_classes is not None:
+    return _Measurement(
+        trees=trees,
+        diagnostics=diagnostics,
+        detected=len(tree_clouds),
+        algorithms=dict(ALGORITHM_MAP),
+        classes=plot_classes,
+    )
+
+
+def _measure_one_tree(
+    points: np.ndarray,
+    *,
+    wood_leaf_backend: str,
+    model_path: str | None,
+    default_species: str | None,
+    want_classes: bool,
+    progress: Callable[[str, int], None],
+) -> _Measurement:
+    """Measure a cloud that is one tree, and report it as a plot of one."""
+    from pipeline import single_tree
+
+    progress("single_tree_measurement", 45)
+    # The module's own default seed: the accuracy measured for this path was
+    # measured with it, and there is no tree id here to derive another from.
+    found = single_tree.measure_single_tree(
+        points,
+        species_sci=default_species,
+        wood_leaf_backend=wood_leaf_backend,
+        model_path=model_path,
+    )
+
+    trees: list[TreeResult] = []
+    diagnostics = PipelineDiagnostics()
+    reason = found.excluded_reason
+    if reason == "EMPTY_CLOUD":
+        # Refused rather than excluded. An exclusion says a tree was detected
+        # and could not be measured; with no points, nothing was detected.
+        raise ValueError("The input has no points, so there is no tree to measure")
+    if reason is not None:
+        diagnostics.excluded_segments.append(
+            ExcludedSegment(
+                tree_id=1,
+                stage="wood_leaf" if reason == "WOOD_EMPTY" else "qsm",
+                reason_code=reason,
+            )
+        )
+    else:
+        trees.append(
+            _tree_result(
+                tree_id=1,
+                species_sci=default_species,
+                points=points,
+                dbh_cm=found.dbh_cm,
+                height_m=found.height_m,
+                volume_m3=found.total_volume_m3,
+                fit_quality=found.model_quality,
+                crown_resolved_fraction=found.crown_resolved_fraction,
+                carbon=found.carbon,
+            )
+        )
+
+    return _Measurement(
+        trees=trees,
+        diagnostics=diagnostics,
+        detected=1,
+        algorithms={**ALGORITHM_MAP, **single_tree.ALGORITHMS},
+        # No point is marked ground: nothing in this mode looked for any.
+        classes=found.labels if want_classes else None,
+    )
+
+
+def process_points(
+    points: np.ndarray,
+    *,
+    input_mode: InputMode = "plot",
+    wood_leaf_backend: str = "tlsep",
+    model_path: str | None = None,
+    default_species: str | None = None,
+    segmented_ply_out: str | None = None,
+    n_source_points: int | None = None,
+    progress_callback: Any = None,
+) -> PipelineResult:
+    """Run the pipeline on an in-memory (N, 3) point cloud.
+
+    Steps for a plot: ground classification -> height normalization -> CHM ->
+    tree detection -> (per tree) wood/leaf -> QSM -> allometric carbon. A single
+    tree goes straight to wood/leaf; see pipeline.single_tree.
+    (Species classification is Phase 2; `default_species` selects the
+    allometric equation, else the Chave pantropical fallback is used.)
+
+    Args:
+        points: (N, 3) raw XYZ
+        input_mode: "plot" (default) or "single_tree". Both return the same
+            shape; a single tree is one tree or one excluded segment.
+        wood_leaf_backend: "tlsep" (PCA, default) or "pointnet" (needs model_path)
+        model_path: PointNet++ checkpoint when backend="pointnet"
+        default_species: scientific name for the allometric equation
+        segmented_ply_out: optional path to write a per-point segmented PLY
+            (ground=2, non-ground split wood=0/leaf=1) for the viewer
+        n_source_points: how many points the source file held, when `points` is
+            a thinned copy of it. Defaults to len(points), which is the truth
+            for a caller that did not decimate.
+        progress_callback: optional callable(stage: str, pct: int)
+    """
+    if input_mode not in get_args(InputMode):
+        raise ValueError(f"input_mode must be one of {get_args(InputMode)}, got {input_mode!r}")
+
+    def _p(stage: str, pct: int) -> None:
+        if progress_callback:
+            progress_callback(stage, pct)
+
+    # Resolved before any work, not while building the result. These shell out
+    # to git, and an image with no .git and no git binary therefore failed after
+    # the whole analysis had run - minutes of compute discarded to report a
+    # misconfiguration that was knowable at the first line. A run that cannot
+    # say which code produced it should not start.
+    repo_root = Path(__file__).resolve().parents[3]
+    git_commit = resolve_git_commit(repo_root)
+    git_dirty = git_worktree_dirty(repo_root)
+
+    measure = _measure_one_tree if input_mode == "single_tree" else _measure_plot
+    measurement = measure(
+        points,
+        wood_leaf_backend=wood_leaf_backend,
+        model_path=model_path,
+        default_species=default_species,
+        want_classes=bool(segmented_ply_out),
+        progress=_p,
+    )
+    trees = measurement.trees
+    diagnostics = measurement.diagnostics
+
+    if segmented_ply_out and measurement.classes is not None:
         # Write the labels the measurements were taken from. This used to run a
         # second segmenter pass over every non-ground point at once, which is a
         # different computation: tlsep reads a point's class from its 20 nearest
@@ -304,7 +455,7 @@ def process_points(
         # with the numbers beside it. It was also the slowest step in the run.
         from pipeline.ply_export import write_segmented_ply
 
-        write_segmented_ply(points, plot_classes, segmented_ply_out)
+        write_segmented_ply(points, measurement.classes, segmented_ply_out)
 
     _p("complete", 100)
 
@@ -316,7 +467,7 @@ def process_points(
     # draw and would report a tighter plot total than we can support.
     total_co2_low = sum(t.co2eq_low_kg or 0.0 for t in trees)
     total_co2_high = sum(t.co2eq_high_kg or 0.0 for t in trees)
-    detected = len(tree_clouds)
+    detected = measurement.detected
     measured = len(trees)
     excluded = len(diagnostics.excluded_segments)
     if detected != measured + excluded:  # pragma: no cover - guards a coding error
@@ -324,7 +475,7 @@ def process_points(
             f"tree counts do not reconcile: detected={detected} "
             f"measured={measured} excluded={excluded}"
         )
-    algorithms = dict(ALGORITHM_MAP)
+    algorithms = measurement.algorithms
     algorithms["wood_leaf"] = wood_leaf_backend
     source_points = len(points) if n_source_points is None else int(n_source_points)
     if source_points < len(points):  # pragma: no cover - guards a coding error
@@ -335,6 +486,8 @@ def process_points(
     return PipelineResult(
         metadata={
             "pipeline_version": PIPELINE_VERSION,
+            #: What the caller said the file holds, not something inferred.
+            "input_mode": input_mode,
             "git_commit": git_commit,
             "git_dirty": git_dirty,
             "wood_leaf_backend": wood_leaf_backend,
@@ -381,6 +534,7 @@ def process_point_cloud(
     input_path: str | Path,
     output_path: str | Path | None = None,
     *,
+    input_mode: InputMode = "plot",
     wood_leaf_backend: str = "tlsep",
     model_path: str | None = None,
     default_species: str | None = None,
@@ -393,6 +547,7 @@ def process_point_cloud(
     Args:
         input_path: .las / .laz / .ply / .txt / .xyz / .csv
         output_path: optional JSON output path
+        input_mode: "plot" (default) or "single_tree" - what the file holds
         segmented_ply_out: optional path to write a per-point segmented PLY
         (other args forwarded to process_points)
     """
@@ -410,6 +565,7 @@ def process_point_cloud(
     )
     result = process_points(
         points,
+        input_mode=input_mode,
         wood_leaf_backend=wood_leaf_backend,
         model_path=model_path,
         default_species=default_species,
@@ -441,14 +597,18 @@ def cli() -> None:
 @cli.command()
 @click.option("--input", "input_path", required=True, type=click.Path(exists=True))
 @click.option("--output", "output_path", type=click.Path(), default="results.json")
+@click.option("--input-mode", type=click.Choice(get_args(InputMode)), default="plot",
+              show_default=True,
+              help="what the file holds: a plot with several trees, or one tree on its own")
 @click.option("--backend", type=click.Choice(["tlsep", "pointnet"]), default="tlsep")
 @click.option("--model", "model_path", type=click.Path(), default=None,
               help="PointNet++ checkpoint (required for --backend pointnet)")
 @click.option("--species", "default_species", default=None, help="scientific name for allometric")
 @click.option("--segmented-ply", "segmented_ply_out", type=click.Path(), default=None,
               help="write a per-point segmented PLY (wood/leaf/ground) for the 3D viewer")
-def process(input_path: str, output_path: str, backend: str, model_path: str | None,
-            default_species: str | None, segmented_ply_out: str | None) -> None:
+def process(input_path: str, output_path: str, input_mode: InputMode, backend: str,
+            model_path: str | None, default_species: str | None,
+            segmented_ply_out: str | None) -> None:
     """Process a point cloud file end-to-end."""
 
     def _print_progress(stage: str, pct: int) -> None:
@@ -457,6 +617,7 @@ def process(input_path: str, output_path: str, backend: str, model_path: str | N
     result = process_point_cloud(
         input_path,
         output_path=output_path,
+        input_mode=input_mode,
         wood_leaf_backend=backend,
         model_path=model_path,
         default_species=default_species,

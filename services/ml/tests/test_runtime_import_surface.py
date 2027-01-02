@@ -29,6 +29,7 @@ DOCKERFILE = ML_ROOT.parent / "api" / "Dockerfile"
 #: Modules a POST /upload/analyze reaches, directly or through main.
 ANALYSE_PATH = [
     "main",
+    "single_tree",
     "ground_classification",
     "height_normalization",
     "canopy_height_model",

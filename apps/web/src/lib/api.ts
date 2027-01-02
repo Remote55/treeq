@@ -10,7 +10,9 @@ import { createClient } from './supabase';
 import { AnalysisContractError, parseAnalyzeResponse } from './analysis-contract';
 import { digest, digestBytes, parseRunBundle, parseRunRequest } from './run-contract';
 import type { RunBundle } from './run-contract';
-import type { AnalyzeExcludedSegment, AnalyzeResponse } from './generated/legacy-analysis-v1';
+import type {
+  AnalyzeExcludedSegment, AnalyzeMetadata, AnalyzeResponse,
+} from './generated/legacy-analysis-v1';
 
 const BUILT_IN_API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000';
 
@@ -282,6 +284,8 @@ export type {
   AnalyzeMetadata, AnalyzeResponse,
 } from './generated/legacy-analysis-v1';
 export type ExcludedReasonCode = AnalyzeExcludedSegment['reason_code'];
+/** What an uploaded file holds: a whole plot, or one tree on its own. */
+export type InputMode = NonNullable<AnalyzeMetadata['input_mode']>;
 
 export interface SpeciesOption {
   name_sci: string;
@@ -304,16 +308,21 @@ export function fetchSpecies(): Promise<{ species: SpeciesOption[]; note: string
 /**
  * Upload a point-cloud file to the backend, run the pipeline, get carbon results.
  *
+ * `inputMode` has no default here on purpose. The API has one, for callers that
+ * predate the field, and it returns nothing for a single tree.
+ *
  * `speciesSci` selects a catalogue density estimate. It does not measure the
  * uploaded tree's density or imply a fixed reduction in prediction error.
  */
 export async function analyzePointCloud(
   file: File,
+  inputMode: InputMode,
   speciesSci?: string | null,
   signal?: AbortSignal,
 ): Promise<AnalyzeResponse> {
   const formData = new FormData();
   formData.append('file', file);
+  formData.append('input_mode', inputMode);
   if (speciesSci) formData.append('species', speciesSci);
   let payload: unknown;
   try {
@@ -322,7 +331,11 @@ export async function analyzePointCloud(
     if (error instanceof SyntaxError) throw new AnalysisContractError();
     throw error;
   }
-  return parseAnalyzeResponse(payload);
+  const result = parseAnalyzeResponse(payload);
+  // An API older than this field ignores it, measures the file as a plot and
+  // says nothing, so a missing mode means "plot" and not "as requested".
+  if ((result.metadata.input_mode ?? 'plot') !== inputMode) throw new AnalysisContractError();
+  return result;
 }
 
 /**

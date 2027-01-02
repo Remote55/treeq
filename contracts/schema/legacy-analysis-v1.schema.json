@@ -22,7 +22,7 @@
       "type": "object"
     },
     "AnalyzeExcludedSegment": {
-      "description": "A plot pipeline exclusion, not separate DBH/H quality gates.",
+      "description": "A tree the pipeline saw but did not measure, not separate DBH/H quality gates.",
       "properties": {
         "reason_code": {
           "enum": [
@@ -122,6 +122,22 @@
           ],
           "default": null,
           "title": "Input File"
+        },
+        "input_mode": {
+          "anyOf": [
+            {
+              "enum": [
+                "plot",
+                "single_tree"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Input Mode"
         },
         "input_sha256": {
           "maxLength": 64,

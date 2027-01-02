@@ -14,6 +14,9 @@ from app.schemas.primitives import JsonInteger as Count
 
 LEGACY_CONTRACT_VERSION = "treeq.legacy-analysis.v1"
 
+# What the caller said the file holds. Mirrors pipeline.main.InputMode, which
+# runs in another virtualenv; test_analyze_schema_tracks_pipeline compares them.
+InputMode = Literal["plot", "single_tree"]
 
 NonNegative = Annotated[float, Field(ge=0)]
 Fraction = Annotated[float, Field(ge=0, le=1)]
@@ -66,7 +69,7 @@ class AnalyzeTree(LegacyModel):
 
 
 class AnalyzeExcludedSegment(LegacyModel):
-    """A plot pipeline exclusion, not separate DBH/H quality gates."""
+    """A tree the pipeline saw but did not measure, not separate DBH/H quality gates."""
 
     tree_id: Count
     stage: Literal["wood_leaf", "qsm"]
@@ -109,6 +112,8 @@ class AnalyzeMetadata(LegacyModel):
     git_commit: str
     git_dirty: bool
     wood_leaf_backend: str
+    # Absent from results stored before the choice existed. Unknown, not "plot".
+    input_mode: InputMode | None = None
     # Sampled XYZ before height normalization, contiguous little-endian float64.
     # This is NOT a hash of the original upload file.
     input_sha256: Sha256
