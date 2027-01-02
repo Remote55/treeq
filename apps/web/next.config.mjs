@@ -74,9 +74,10 @@ function buildContentSecurityPolicy() {
     // next/font and the Geist package inject <style> elements.
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self' data:",
-    // blob: is the 3D viewer taking canvas snapshots; the remote hosts match
-    // the images.remotePatterns above.
-    "img-src 'self' data: blob: https://*.supabase.co https://images.unsplash.com",
+    // blob: is the 3D viewer taking canvas snapshots. No remote host: every
+    // image on the site is bundled with it. A src added here is also a way to
+    // send data out, one request at a time, so name the exact origin.
+    "img-src 'self' data: blob:",
     `connect-src ${[...connect].join(' ')}`,
     // Three.js loaders instantiate workers from blob URLs.
     "worker-src 'self' blob:",
@@ -111,29 +112,13 @@ const nextConfig = {
   swcMinify: true,
   poweredByHeader: false,
 
-  // Image optimization for Supabase Storage and external assets
-  images: {
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: '**.supabase.co',
-      },
-      {
-        protocol: 'https',
-        hostname: 'images.unsplash.com',
-      },
-    ],
-  },
+  // No images.remotePatterns. It listed Unsplash and every project on
+  // supabase.co, so anyone with a free Supabase bucket could have this server
+  // fetch and decode a file of theirs through /_next/image. The site shows only
+  // images bundled with it, and those need no entry.
 
   // Transpile workspace packages
   transpilePackages: ['@carbonscan/ui', '@carbonscan/types', '@carbonscan/design-tokens'],
-
-  // Experimental features
-  experimental: {
-    serverActions: {
-      bodySizeLimit: '100mb', // for large LAS file uploads
-    },
-  },
 
   // Webpack config for 3D libraries
   webpack: (config) => {
