@@ -27,6 +27,8 @@ from dataclasses import dataclass
 from itertools import pairwise
 
 import numpy as np
+from scipy.spatial import cKDTree
+from scipy.special import bdtrc
 
 # Form factors: V_actual / V_cylinder, where V_cylinder = (π/4)·DBH²·H.
 #
@@ -108,6 +110,15 @@ TOTAL_TREE_FORM_FACTOR = 0.587
 # PipelineDiagnostics.excluded_segments. A tree that is 14 cm wrong is reported
 # as a measurement.
 MIN_DBH_FIT_QUALITY = 0.80
+
+#: How often a slice holding no circle may still be accepted as one.
+#:
+#: The ratio above says what share of the points a circle explains, never how
+#: many there were: 5 of 5 scores a perfect 1.0. On the labelled rubber plot that
+#: reported a 76.0 cm stem from seven points covering 29 degrees of it. This is
+#: the conventional 1%, applied to a null model rather than fitted to any cohort.
+#: See _circle_is_supported and docs/ml/DBH_SUPPORT.md.
+MAX_FALSE_CIRCLE_RATE = 0.01
 
 #: Crown volume as a multiple of stem volume, used only when the taper equation
 #: contradicts the measurement.
@@ -264,6 +275,83 @@ def _algebraic_circle_fit(xy: np.ndarray) -> tuple[float, float, float] | None:
     return float(cx), float(cy), float(np.sqrt(disc))
 
 
+def _circles_by_chance(n: int, k: int, radius: float, inlier_tolerance: float) -> float:
+    """Circles of this radius expected to hold k of n points that have no circle.
+
+    The points are taken as scattered over the smallest clump of wood that could
+    hold the circle, so its tolerance band covers a known share of them. Every
+    three points define a circle, and one holding k points is defined by C(k, 3)
+    of those threes, so dividing by that counts each circle once.
+    """
+    band_share = 4.0 * radius * inlier_tolerance / (radius + inlier_tolerance) ** 2
+    # Binomial P(at least k - 3 of the n - 3 points that did not define it).
+    in_band = bdtrc(k - 4, n - 3, band_share)
+    return float(math.comb(n, 3) / math.comb(k, 3) * in_band)
+
+
+def _circle_is_supported(
+    xy: np.ndarray,
+    circle: tuple[float, float, float],
+    *,
+    inlier_tolerance: float = 0.02,
+) -> bool:
+    """Whether the points are evidence of this circle, or would fit one anyway.
+
+    Two things fit a circle without being a stem, and each gets its own question.
+
+    Scatter. A few points nearly always lie near some circle. The count must be
+    one that scattered points reach less often than MAX_FALSE_CIRCLE_RATE. How
+    many that takes follows from the radius: a 2 cm band is most of a thin stem
+    and little of a wide one.
+
+    A straight piece of wood. Within the tolerance a short arc and a straight
+    branch are the same shape, so the circle counts only if one unbroken run of
+    points goes further round it than a straight piece could. A gap longer than
+    that ends the run, since it could hide the same straight piece.
+    """
+    cx, cy, radius = circle
+    dx, dy = xy[:, 0] - cx, xy[:, 1] - cy
+    on_circle = np.abs(np.hypot(dx, dy) - radius) < inlier_tolerance
+    k = int(on_circle.sum())
+    if k < 4 or radius <= inlier_tolerance:
+        return False
+
+    if _circles_by_chance(len(xy), k, radius, inlier_tolerance) > MAX_FALSE_CIRCLE_RATE:
+        return False
+
+    straight = 2.0 * math.atan2(
+        2.0 * math.sqrt(radius * inlier_tolerance), radius - inlier_tolerance
+    )
+    angles = np.sort(np.arctan2(dy[on_circle], dx[on_circle]))
+    gaps = np.diff(angles, append=angles[0] + 2.0 * math.pi)
+    breaks = np.flatnonzero(gaps > straight)
+    if len(breaks) == 0:
+        return True
+    starts, ends = angles[(breaks + 1) % k], angles[np.roll(breaks, -1)]
+    return bool(((ends - starts) % (2.0 * math.pi)).max() > straight)
+
+
+def _stem_anchor(xy: np.ndarray, window_m: float) -> np.ndarray:
+    """Where to look for the stem in a slice that may hold more than one.
+
+    The median sits inside a stem only while most of the slice is that stem. With
+    two trunks in one segment it falls in the gap between them, and the strays
+    there are easy to fit. So the median stands whenever at least half the slice
+    is near it, which is any single stem that fits the window; otherwise the
+    window holding the most points is used, centred the same way.
+    """
+    median = np.median(xy, axis=0)
+    if 2 * int((np.hypot(*(xy - median).T) < window_m).sum()) >= len(xy):
+        return median
+    # Candidate centres on a coarse grid, so a dense slice costs no more to search.
+    cell = window_m / 4.0
+    candidates = (np.unique(np.floor(xy / cell), axis=0) + 0.5) * cell
+    points = cKDTree(xy)
+    counts = points.query_ball_point(candidates, window_m, return_length=True)
+    members = points.query_ball_point(candidates[int(np.argmax(counts))], window_m)
+    return np.median(xy[members], axis=0)
+
+
 def measure_dbh(
     wood_points: np.ndarray,
     *,
@@ -280,7 +368,9 @@ def measure_dbh(
         seed: RNG seed for RANSAC reproducibility
 
     Returns:
-        (dbh_cm, fit_quality 0-1)
+        (dbh_cm, fit_quality 0-1). The quality is the share of points the circle
+        explains, or 0.0 when too little of the circle was seen for that share to
+        mean anything.
     """
     if wood_points.ndim != 2 or wood_points.shape[1] != 3:
         raise ValueError(f"Expected (N, 3) array, got {wood_points.shape}")
@@ -294,17 +384,21 @@ def measure_dbh(
     if len(slice_xy) < 5:
         return 0.0, 0.0
 
-    # If watershed over-segmented and this "tree" actually spans multiple real
-    # trunks, the slice will be spatially multi-modal. Restrict the slice to
-    # points within ~1 m of the densest cluster (median is robust to outliers)
-    # before fitting — this picks out a single trunk.
-    median_xy = np.median(slice_xy, axis=0)
-    near_mask = np.hypot(slice_xy[:, 0] - median_xy[0], slice_xy[:, 1] - median_xy[1]) < 1.0
-    if int(near_mask.sum()) >= 5:
-        slice_xy = slice_xy[near_mask]
+    def fit_near(anchor: np.ndarray) -> tuple[float, float]:
+        near_mask = np.hypot(slice_xy[:, 0] - anchor[0], slice_xy[:, 1] - anchor[1]) < 1.0
+        xy = slice_xy[near_mask] if int(near_mask.sum()) >= 5 else slice_xy
+        cx, cy, radius, ratio = _ransac_circle_fit(xy, rng=np.random.default_rng(seed))
+        return radius, ratio if _circle_is_supported(xy, (cx, cy, radius)) else 0.0
 
-    rng = np.random.default_rng(seed)
-    _, _, radius_m, inlier_ratio = _ransac_circle_fit(slice_xy, rng=rng)
+    # If the watershed merged several real trunks into this "tree", the slice has
+    # several clusters. Keep the points within 1 m of one of them before fitting.
+    median_xy = np.median(slice_xy, axis=0)
+    anchor = _stem_anchor(slice_xy, 1.0)
+    radius_m, inlier_ratio = fit_near(anchor)
+    if inlier_ratio < MIN_DBH_FIT_QUALITY and not np.array_equal(anchor, median_xy):
+        # No stem there either. A trunk wider than the window does this, since its
+        # middle is as empty as a gap. Keep the reading at the median, refused.
+        radius_m, inlier_ratio = fit_near(median_xy)[0], 0.0
     dbh_cm = radius_m * 2.0 * 100.0  # m → cm, diameter = 2r
     # Final sanity clip (real trunks rarely exceed 120 cm DBH at breast height
     # for the species in scope) — protects downstream allometric.
@@ -346,6 +440,7 @@ def measure_dbh_candidate(
 
     Unlike measure_dbh, this does not clip or choose a spatial cluster. Its
     caller must judge morphology, applicability and reporting/QC separately.
+    As there, fit_quality is 0.0 when too little of the circle was seen.
     Slice indices address wood_points, not the original uploaded file.
     """
     if wood_points.ndim != 2 or wood_points.shape[1] != 3 or not np.isfinite(wood_points).all():
@@ -384,6 +479,10 @@ def measure_dbh_candidate(
     )
     if not all(math.isfinite(v) for v in (cx, cy, radius, quality)) or radius <= 0:
         return unavailable("NO_CIRCLE_MODEL")
+    if not _circle_is_supported(
+        centered, (cx, cy, radius), inlier_tolerance=inlier_tolerance_m
+    ):
+        quality = 0.0
     residual = np.abs(np.hypot(centered[:, 0] - cx, centered[:, 1] - cy) - radius)
     return DbhCandidate(
         dbh_cm=float(200 * radius), fit_quality=float(quality),
@@ -566,8 +665,8 @@ def track_stem(
         if centre is None:
             # The first slice has nothing below it to be predicted from, so the
             # densest cluster is the best available guess at which blob is stem.
-            anchor = np.median(xy, axis=0)
             window = max_radius_m
+            anchor = _stem_anchor(xy, window)
         else:
             anchor = np.array(centre)
             # Look only where the stem can plausibly be. Three radii out covers

@@ -19,9 +19,20 @@ from treeq_contracts.semantics import DEPENDENCIES, UNITS_POOLS
 
 from pipeline.io.point_cloud import PointCloudInput
 from pipeline.qsm import measure_dbh_candidate
+from pipeline.single_tree import (
+    GROUND_BIN_M,
+    GROUND_MIN_POINTS,
+    GROUND_MIN_SHARE,
+    estimate_ground_datum,
+)
 from pipeline.wood_leaf_separation import segment_wood_leaf
 
 MAX_NUMBER = 9007199254740991
+
+# The estimator that runs. Requests can still only name lower-percentile.v1, which
+# put the ground a median 0.42 m up the trunk on real isolated trees and so cut
+# breast height too high; the snapshot records both names.
+DATUM_ESTIMATOR = "lowest-populated-bin.v1"
 
 
 class IsolatedProtocolError(ValueError):
@@ -34,7 +45,6 @@ class IsolatedTreeConfig:
     linearity_min: float = 0.45
     planarity_max: float = 0.50
     verticality_boost_min: float = 0.55
-    datum_percentile: float = 1.0
     breast_height_m: float = 1.3
     slice_thickness_m: float = 0.3
     max_fitting_radius_m: float = 2.0
@@ -76,8 +86,8 @@ class IsolatedTreeConfig:
         )
         if any(not 0 <= v <= 1 for v in ratios):
             raise ValueError("Invalid ratio configuration")
-        if self.datum_percentile != 1 or self.breast_height_m != 1.3:
-            raise ValueError("This protocol requires its declared datum/height convention")
+        if self.breast_height_m != 1.3:
+            raise ValueError("This protocol requires its declared height convention")
         if not (
             0 < self.slice_thickness_m <= 1
             and 0 < self.inlier_tolerance_m <= 1
@@ -182,11 +192,10 @@ def analyze_isolated_tree(
     labels = labels.astype(np.int8, copy=True)
     z_min, z_max = float(points[:, 2].min()), float(points[:, 2].max())
     estimated = request.input.datum.strategy == "estimate"
-    datum = (
-        float(np.percentile(points[:, 2], config.datum_percentile, method="linear"))
-        if estimated
-        else cloud.declared_datum_m
-    )
+    try:
+        datum = estimate_ground_datum(points[:, 2]) if estimated else cloud.declared_datum_m
+    except ValueError as error:
+        raise IsolatedProtocolError("INVALID_DATUM") from error
     if datum is None or not math.isfinite(datum):
         raise IsolatedProtocolError("INVALID_DATUM")
     wood_positions = np.flatnonzero(labels == 0)
@@ -212,7 +221,7 @@ def analyze_isolated_tree(
         "schema_version": "treeq.isolated-snapshot.v1",
         "protocol": {
             "protocol_version": request.protocol_version,
-            "producer_version": "isolated-geometry.v1",
+            "producer_version": "isolated-geometry.v2",
             "criteria_reference": "repo:docs/ml/ISOLATED_TREE_PROTOCOL_V1.md",
             "segmentation": {
                 "method": "tlsep-inspired-pca.v1",
@@ -221,9 +230,10 @@ def analyze_isolated_tree(
                 "label_convention": {"wood": 0, "leaf": 1},
             },
             "datum_estimator": {
-                "method": "lower-percentile.v1",
-                "percentile": 1.0,
-                "interpolation": "linear",
+                "method": DATUM_ESTIMATOR,
+                "bin_m": GROUND_BIN_M,
+                "min_share": GROUND_MIN_SHARE,
+                "min_points": GROUND_MIN_POINTS,
                 "basis": "retained_analysed_points",
             },
             "fitting": fitting_parameters,
@@ -247,8 +257,8 @@ def analyze_isolated_tree(
             "datum_m": datum,
             "source_reference": request.input.datum.source_reference,
             "surveyed": False,
-            "percentile": 1.0 if estimated else None,
-            "interpolation": "linear" if estimated else None,
+            "method": DATUM_ESTIMATOR if estimated else None,
+            "requested_estimator": request.input.datum.estimator,
             "basis": "retained_analysed_points" if estimated else "source_declaration",
         },
         "segmentation": {
@@ -287,7 +297,7 @@ def analyze_isolated_tree(
             status=status,
             reasons=[Reason(code=code, upstream_ids=[]) for code in reasons],
             dependencies=dependencies or [],
-            method=MethodRef(method_id="isolated-geometry", version="1"),
+            method=MethodRef(method_id="isolated-geometry", version="2"),
             source_refs=sources,
             assumptions=["Declared isolated tree and source units are not independently verified."],
             diagnostics=diagnostics,
