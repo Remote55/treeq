@@ -12,6 +12,8 @@ not from any cohort this project reports accuracy on. The derivation is in
 docs/ml/DBH_SUPPORT.md. Its tables are printed, from services/ml, by
 
     python -m tests.test_dbh_support         # the null model; no data needed
+    python -m tests.test_dbh_support arcs    # stems seen in part, and thin ones
+    python -m tests.test_dbh_support shapes  # stems that are oval, or lean
     python -m tests.test_dbh_support cost    # what it does to both cohorts
 """
 
@@ -461,9 +463,65 @@ def _print_arcs(trials: int = 1000) -> None:
         print(f"{dbh:7d}{row}")
 
 
+def _scan(
+    dbh: float, ratio: float, lean_deg: float, sides: tuple[float, ...], rng: np.random.Generator
+) -> np.ndarray:
+    """200 returns from a stem `ratio` times as wide one way as the other, leaning
+    along x, from scanners far off in the directions `sides`."""
+    angle = np.linspace(0, 2 * math.pi, 3600, endpoint=False)
+    outline = np.column_stack([ratio * np.cos(angle), np.sin(angle)])
+    edge = np.roll(outline, -1, axis=0) - outline
+    outline *= math.pi * dbh / 100 / np.hypot(*edge.T).sum()  # the same tape reading
+    facing = np.column_stack([edge[:, 1], -edge[:, 0]])
+    points = []
+    for side in sides:
+        ray = np.array([math.cos(side), math.sin(side)])
+        # Even across the view, so thin where the bark turns away; none past 80 degrees.
+        seen = facing @ ray
+        seen[seen < math.cos(math.radians(80)) * np.hypot(*facing.T)] = 0.0
+        hits = outline[rng.choice(len(outline), 200 // len(sides), p=seen / seen.sum())]
+        points.append(hits + rng.normal(0, 0.005, (len(hits), 1)) * ray)
+    xy = np.vstack(points)
+    z = rng.uniform(1.15, 1.45, len(xy))
+    xy[:, 0] += (z - 1.3) * math.tan(math.radians(lean_deg))
+    return np.column_stack([xy, z])
+
+
+def _shape_row(dbh: float, ratio: float, lean_deg: float, views: int, trials: int) -> str:
+    off = []
+    for seed in range(trials):
+        rng = np.random.default_rng([seed, 31])
+        first = rng.uniform(0, 2 * math.pi)
+        sides = tuple(first + 2 * math.pi * k / 3 for k in range(views))
+        reading, quality = qsm.measure_dbh(_scan(dbh, ratio, lean_deg, sides, rng), seed=seed)
+        if quality >= GATE:
+            off.append(abs(reading - dbh))
+    wrong = 100 * sum(o > 5 for o in off) / trials
+    return (
+        f"{dbh:6.0f}{ratio:8.2f}{lean_deg:8.0f}{views:8d}{100 * len(off) / trials:12.1f}"
+        f"{wrong:12.1f}{max(off, default=float('nan')):10.1f}"
+    )
+
+
+def _print_shapes(trials: int = 200) -> None:
+    oval = [
+        (dbh, ratio, 0, views)
+        for dbh in (20, 30, 45, 60, 80)
+        for ratio in (1.0, 1.1, 1.2)
+        for views in (1, 2)
+    ]
+    leaning = [(30, 1.0, lean, views) for lean in (5, 10, 15, 20) for views in (1, 3)]
+    print("DBH cm  ratio  lean deg  scans  reported %  >5 cm off %  worst cm")
+    jobs = [(*job, trials) for job in oval + leaning]
+    with ProcessPoolExecutor(2) as pool:
+        print(*pool.map(_shape_row, *zip(*jobs, strict=True)), sep="\n")
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["arcs"]:
         _print_arcs()
+    elif sys.argv[1:] == ["shapes"]:
+        _print_shapes()
     elif sys.argv[1:] == ["cost"]:
         _print_cost(pytest.MonkeyPatch())
     else:
