@@ -140,7 +140,7 @@ def _normalise(points: np.ndarray, filtered: bool) -> tuple[np.ndarray, np.ndarr
     unfiltered = mock.patch.object(
         ground_classification,
         "_stands_off_the_ground",
-        lambda cells, backed: np.zeros(len(cells), dtype=bool),
+        lambda cells, lowest: np.zeros(len(cells), dtype=bool),
     )
     with nullcontext() if filtered else unfiltered:
         ground = ground_classification.classify_ground_array(points)

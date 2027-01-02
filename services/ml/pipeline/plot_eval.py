@@ -72,7 +72,8 @@ def read_labelled_plot(path: str | Path, *, max_points: int = MAX_POINTS) -> Lab
 class ShippedRun:
     ground: np.ndarray
     segment: np.ndarray
-    reported: tuple[int, ...]
+    #: Diameter in cm of each segment given one.
+    reported: dict[int, float]
     excluded: dict[int, str]
 
 
@@ -102,7 +103,7 @@ def run_shipped_pipeline(points: np.ndarray) -> ShippedRun:
     return ShippedRun(
         ground=np.asarray(kept["ground"], dtype=bool),
         segment=np.asarray(kept["segment"]),
-        reported=tuple(tree.tree_id for tree in result.trees),
+        reported={tree.tree_id: tree.dbh_cm for tree in result.trees},
         excluded={
             item.tree_id: item.reason_code for item in result.diagnostics.excluded_segments
         },

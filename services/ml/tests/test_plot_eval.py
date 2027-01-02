@@ -49,6 +49,18 @@ def test_exactly_half_overlap_is_a_match_and_less_is_not():
     assert (half["matched"], under["matched"]) == (1, 0)
 
 
+def test_two_halves_of_one_tree_are_one_match_and_one_false_detection():
+    """Both overlap it by exactly half. Counting both would find two trees in one."""
+    result = _score((50, 1, 7, LEAF), (50, 2, 7, LEAF))
+
+    assert (result["matched"], result["segments"], result["reference_trees"]) == (1, 2, 1)
+
+
+def test_two_equal_trees_in_one_segment_are_one_match():
+    """The same tie the other way round: the segment overlaps each by half."""
+    assert _score((50, 1, 7, LEAF), (50, 1, 9, LEAF))["matched"] == 1
+
+
 def test_unlabelled_points_cost_a_segment_nothing():
     """The pipeline sees them, as it would in an upload, but nobody knows the
     right answer for them."""
@@ -110,5 +122,5 @@ def test_the_recorded_answers_are_the_ones_the_product_computed():
     result = process_points(points)
 
     assert run.ground.shape == run.segment.shape == (len(points),)
-    assert set(run.reported) == {tree.tree_id for tree in result.trees}
+    assert run.reported == {tree.tree_id: tree.dbh_cm for tree in result.trees}
     assert set(np.unique(run.segment)) - {0} == set(run.reported) | set(run.excluded)

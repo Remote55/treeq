@@ -1,10 +1,9 @@
 """Measure one tree, from a cloud that contains one tree.
 
-The plot pipeline is the wrong tool for this. It classifies ground from a grid,
-normalises heights against that surface, builds a canopy model and runs a
-watershed to find stems — all of which need a plot. Handed a single tree it
-finds one "tree" whose extent is the whole cloud, and the diameter it reports is
-several times the truth.
+The plot pipeline is the wrong tool for this. It classifies ground from a grid
+and normalises heights against that surface, and an isolated cloud has no ground
+around it: the foot of the trunk is taken for it, and breast height is measured
+from there. It usually finds the tree, and reads its diameter less well.
 
 The recipe was already in demol_eval, wrapped in evaluation scaffolding and not
 callable from anywhere else. This is that recipe as an ordinary function, plus

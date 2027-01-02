@@ -46,9 +46,11 @@ SIDEWAYS_STRETCH = 3.0
 MAX_STEP_M = 3.0
 
 #: A crown that no stem reaches starts from its top: a point with nothing higher
-#: within this radius. Taller trees have wider crowns.
+#: within this radius. Taller trees have wider crowns, as far as trees go: a
+#: layer of returns 1,000 m up had each point searched against 101 m around it.
 TOP_RADIUS_M = 1.0
 TOP_RADIUS_PER_HEIGHT = 0.1
+TALLEST_TREE_M = 100.0
 TOP_NODE_M = 0.5
 
 MIN_TREE_POINTS = 10
@@ -129,7 +131,7 @@ def _find_tops(nodes: np.ndarray, min_height: float) -> np.ndarray:
     coarse, _ = _cells(nodes, TOP_NODE_M)
     tree = cKDTree(coarse)
     z = coarse[:, 2]
-    radius = TOP_RADIUS_M + TOP_RADIUS_PER_HEIGHT * z
+    radius = TOP_RADIUS_M + TOP_RADIUS_PER_HEIGHT * np.minimum(z, TALLEST_TREE_M)
     distance, near = tree.query(coarse, k=np.arange(1, min(16, len(coarse)) + 1))
     beaten = ((z[near] > z[:, None]) & (distance <= radius[:, None])).any(axis=1)
     tops = [

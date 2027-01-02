@@ -196,7 +196,7 @@ class TestSingleTreeMode:
         assert algorithms["height_normalization"] == "lowest_populated_bin_shift"
         # These three are the same code in both modes.
         assert algorithms["wood_leaf"] == "tlsep"
-        assert algorithms["qsm"] == "ransac_dbh_maxz_height_taper_volume"
+        assert algorithms["qsm"] == "closest_circle_dbh_tracked_stem_taper_tree"
         assert algorithms["species"] == "stub"
         assert len(metadata["input_sha256"]) == 64
         assert metadata["n_input_points"] == len(lone_tree[0])

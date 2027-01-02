@@ -260,6 +260,10 @@ class TestTheTopOfTheTree:
         points = np.vstack([self._tree(2000), [[0, 0, 16.0], [0, 0, 16.2], [0, 0, 16.4]]])
         assert qsm.measure_height(points) == pytest.approx(16.4)
 
+    def test_a_lone_shoot_just_above_the_crown_is_the_tree(self):
+        points = np.vstack([self._tree(2000), [[0.1, 0.0, 14.4]]])
+        assert qsm.measure_height(points) == pytest.approx(14.4)
+
     def test_a_sparse_tree_keeps_its_tip(self):
         """Ten returns up a tree leave gaps everywhere; the last is no odder."""
         z = [0.0, 2.9, 5.0, 7.5, 9.0, 12.0, 13.0, 15.0, 17.0, 19.5]

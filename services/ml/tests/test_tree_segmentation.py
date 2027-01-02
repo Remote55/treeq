@@ -160,14 +160,53 @@ def test_the_answer_does_not_depend_on_the_order_of_the_points():
     )
 
 
-def test_map_coordinates_do_not_change_the_answer():
-    rng = np.random.default_rng(10)
-    points, _, _ = _stand(rng, _tree(rng, 10, 10, height=15, crown=1.5, crown_base=7))
-    on_the_map = points + np.array([500_000.0, 4_200_000.0, 0.0])
-
-    assert np.array_equal(
-        tree_segmentation.segment_trees(points), tree_segmentation.segment_trees(on_the_map)
+def test_map_coordinates_do_not_change_the_answer(monkeypatch):
+    """Crowns that touch, and an offset that is not a whole number of cells. Laid
+    from the map's origin, the grid stems are looked for on would sit elsewhere."""
+    searched = []
+    find_stems = tree_segmentation.find_stems
+    monkeypatch.setattr(
+        tree_segmentation, "find_stems", lambda p: searched.append(p) or find_stems(p)
     )
+    rng = np.random.default_rng(10)
+    points, _, _ = _stand(
+        rng,
+        _tree(rng, 9, 10, height=15, crown=1.5, crown_base=7),
+        _tree(rng, 11, 10, height=14, crown=1.5, crown_base=7),
+    )
+    on_the_map = points + np.array([500_000.37, 4_200_000.61, 0.0])
+
+    here = tree_segmentation.segment_trees(points)
+    assert set(here.tolist()) == {0, 1, 2}
+    assert np.array_equal(here, tree_segmentation.segment_trees(on_the_map))
+    assert np.allclose(*searched, rtol=0, atol=1e-6)
+
+
+@pytest.mark.parametrize(("height", "tops"), [(6.0, 2), (30.0, 1)])
+def test_a_tall_tree_is_allowed_a_wider_crown(height, tops):
+    """Two rises 2.5 m apart: two small trees, or one big one."""
+    x, y = (axis.ravel() for axis in np.meshgrid(np.arange(0, 12, 0.5), np.arange(0, 12, 0.5)))
+    away = np.minimum(np.hypot(x - 4, y - 6), np.hypot(x - 6.5, y - 6) + 0.1)
+    nodes = np.column_stack([x, y, height - 0.3 * away])
+
+    assert len(tree_segmentation._find_tops(nodes, 3.0)) == tops
+
+
+def test_a_flat_layer_far_above_any_tree_is_searched_in_bounded_time(monkeypatch):
+    """Zero-height errors and cloud returns make such layers. Each of their points
+    was compared with everything inside a tenth of its height."""
+    x, y = (axis.ravel() for axis in np.meshgrid(np.arange(60) * 2.0, np.arange(60) * 2.0))
+    searched = []
+
+    class Recording(tree_segmentation.cKDTree):
+        def query_ball_point(self, x, r, *args, **kwargs):
+            searched.append(r)
+            return super().query_ball_point(x, r, *args, **kwargs)
+
+    monkeypatch.setattr(tree_segmentation, "cKDTree", Recording)
+    tree_segmentation._find_tops(np.column_stack([x, y, np.full(len(x), 1000.0)]), 3.0)
+
+    assert searched and max(searched) <= 11.0
 
 
 @pytest.mark.parametrize("points", [np.zeros((0, 3)), np.zeros((50, 3)), np.array([[0.0, 0, 9]])])

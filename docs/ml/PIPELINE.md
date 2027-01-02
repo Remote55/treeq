@@ -31,7 +31,7 @@ Input .las/.laz/.ply/.txt/.xyz/.csv
   ├─ 4. Stem-seeded shortest-path tree segmentation
   ├─ 5. tlsep/PCA wood-leaf baseline
   │       └─ PointNet++ backend: Experimental, ต้องระบุ checkpoint
-  ├─ 6. RANSAC DBH + max-Z height + taper volume
+  ├─ 6. Closest-circle DBH + top height + tracked stem volume
   ├─ 7. Species classification: Stub / caller-supplied default
   └─ 8. species_db allometric or Chave fallback
           ↓
@@ -55,6 +55,7 @@ Algorithm identity ของแต่ละ run ถูกแนบใน `metada
 
 โค้ดแบ่งแกน XY เป็นช่องขนาด 1 เมตร ใช้จุดที่ต่ำเป็นอันดับ 3 ของช่องเป็นระดับพื้น (ช่องที่มีจุดน้อยใช้อันดับ 1–2)
 ช่องที่ระดับพื้นสูงกว่าช่องข้างเคียงเกินความชัน 45° บวก 0.5 เมตร ถือว่าเป็นใต้เรือนยอด ไม่มีพื้นในช่องนั้น
+จุดต่ำต้องมีจุดต่ำอื่นยืนยันรวมกันอย่างน้อย 6 จุด ไม่อย่างนั้นถือว่าเป็นสัญญาณหลงใต้ดิน ไม่ใช้เป็นพื้นเช่นกัน นับจากช่องเดียวกันกับ 8 ช่องรอบๆ ก่อน ถ้าไม่พอ นับจุดในรัศมี 10 เมตรที่ระดับต่างกันไม่เกินความชัน 0.3 บวก 0.5 เมตร เพราะใต้เรือนยอดทึบพื้นจริงก็โผล่มาแค่จุดสองจุด
 แล้วจัดจุดที่สูงไม่เกินระดับพื้น + 0.3 เมตรเป็น ground
 
 ```python
@@ -132,22 +133,18 @@ reproducible independent real test พร้อมกัน
 ## Step 6: QSM-derived geometry
 
 **Status:** Implemented with limitations
-**Code identity:** `ransac_dbh_maxz_height_taper_volume`
+**Code identity:** `closest_circle_dbh_tracked_stem_taper_tree` (ก่อน 0.5.0 คือ `ransac_dbh_maxz_height_taper_volume`)
 **File:** `services/ml/pipeline/qsm.py`
 
-- DBH: RANSAC circle fit จาก wood points ใน slice รอบ 1.3 เมตร หนา 0.3 เมตร
-- Height: maximum normalized Z ของ points ที่ส่งเข้า QSM
-- Stem volume: `π/4 × DBH² × H × 0.50`
-- Branch volume: `0.0`
-- `n_cylinders`: `1` ใน default path
+- **DBH** จาก wood points ใน slice รอบ 1.3 เมตร หนา 0.3 เมตร เลือกวงกลมที่อยู่ใกล้จุดที่สุด แล้วปรับละเอียดอีกรอบ
+  ปฏิเสธเมื่อเห็นลำต้นไม่ถึงหนึ่งในสามของเส้นรอบวง หรือขนาดยังกำกวมเกิน ±5 ซม. ดู [DBH_SUPPORT.md](DBH_SUPPORT.md)
+- **ความสูง** จุดสูงสุด ยกเว้นจุดเดียวหรือสองจุดที่ลอยเหนือต้นไม้โดยมีช่องว่างข้างใต้เกิน 2 เมตร
+- **ปริมาตรลำต้น** ไล่วัดลำต้นขึ้นไปทีละแผ่น (`track_stem`) ถ้าตามได้ไม่ถึง 5 แผ่นใช้ `π/4 × DBH² × H × 0.403`
+- **ปริมาตรทั้งต้น** `π/4 × DBH² × H × 0.587` ส่วนกิ่งคือค่านี้ลบลำต้น ไม่ได้วัดกิ่งโดยตรง
 
-ไฟล์มีฟังก์ชัน `estimate_volume_sectional()` สำหรับทดลอง stacked cylinders แต่ `compute_qsm()`
-จงใจใช้ taper equation เพราะ sectional method overestimate เมื่อ heuristic wood points ยังมี crown/branch blobs
-ดังนั้น implementation นี้ **ไม่ใช่ full TreeQSM**, ไม่มี skeleton/branch-axis cylinders และห้ามเคลม branch volume
+ดังนั้น implementation นี้ **ไม่ใช่ full TreeQSM** และห้ามเคลมว่าวัดปริมาตรกิ่ง
 
-Demol isolated-tree validation 65 ต้นให้ DBH MAE 0.898318 cm, Height MAE 0.543323 m
-และ Volume MAPE 11.520556% ภายใต้ preprocessing เฉพาะของ evaluation script
-ผลนี้ไม่ใช่ full eight-stage หรือ carbon validation
+ความแม่นบนต้นเดี่ยวอยู่ใน truth snapshot ด้านบน ไม่ใช่ full eight-stage หรือ carbon validation
 
 ## Step 7: Species classification
 
@@ -191,7 +188,7 @@ TGO Forestry Guideline 2017 ต้นฉบับยังเป็นงาน�
 
 ```json
 {
-  "pipeline_version": "0.3.0",
+  "pipeline_version": "0.5.0",
   "git_commit": "<40-character commit>",
   "git_dirty": false,
   "wood_leaf_backend": "tlsep",
@@ -203,7 +200,7 @@ TGO Forestry Guideline 2017 ต้นฉบับยังเป็นงาน�
     "chm": "not_run",
     "tree_segmentation": "stem_seeded_shortest_path",
     "wood_leaf": "tlsep",
-    "qsm": "ransac_dbh_maxz_height_taper_volume",
+    "qsm": "closest_circle_dbh_tracked_stem_taper_tree",
     "species": "stub",
     "allometric": "species_db_or_chave_fallback"
   },

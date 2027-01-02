@@ -1003,6 +1003,24 @@ def test_default_pipeline_file_and_tlsep_default_are_unchanged():
       canopy_height_model.py bounds its raster; the plot path no longer calls it.
 
       allometric.py changed its notes, not its arithmetic.
+
+    - qsm.py, ground_classification.py, tree_segmentation.py and main.py, and the
+      published diameters move. An independent audit of the entry above found what
+      it had left wrong:
+
+      qsm.py kept the circle holding the most points. On a short arc many circles
+      hold as many, and a stem about 36 cm thick was reported as 118 cm. It now takes the
+      circle closest to the points and refuses one that fewer than 120 degrees or
+      a margin over 5 cm support. Trees the gate passes: Demol 62 at 0.847 cm
+      became 61 at 0.971, Cameroon 27 at 1.370 became 27 at 1.257. Over all 65
+      Demol trees 0.898 became 1.262, from one reading that is refused. Chosen on
+      synthetic stems, run once on the cohorts, and kept as it came out. See
+      docs/ml/DBH_SUPPORT.md. One or two returns floating over a tree no longer
+      set its height.
+
+      ground_classification.py let two echoes under the ground clear the real
+      ground around them. tree_segmentation.py bounds a search that grew with the
+      height of a stray return. main.py is pipeline version 0.5.0.
     """
     from pipeline import (
         allometric,
@@ -1018,7 +1036,7 @@ def test_default_pipeline_file_and_tlsep_default_are_unchanged():
     pipeline_main = main
     expected = {
         ground_classification: (
-            "a414ea633fa0f968c3d9b96d9f0bf8a9a405850df1bd1d1767a47eddaae6d404"
+            "4b1d3eedfa59451679fd2eaa06429f1e7724076ac624e165ebfb8d20eab33b97"
         ),
         height_normalization: (
             "c6d022d1259ff4f73a5f7306954bda34d06d1aa28bd446dcea9f7ffb50561e0d"
@@ -1027,14 +1045,14 @@ def test_default_pipeline_file_and_tlsep_default_are_unchanged():
             "2858acdc9b50e5c7a13d5d34697bbd7055da8e23e10cac11daa06dbeac1fbc69"
         ),
         tree_segmentation: (
-            "0bf810d18f84230f0a54b807d04c8ab70c5ca3615a070aaf78410fb716d35df2"
+            "9d3d8934fb1db5e1cd24d65146cf8854bd415e0b052de50e62eddcfb2cd4d821"
         ),
         wood_leaf_separation: (
             "ee9cf7e55c930094af4b37584518a4a1de338201e5cb3591c8e9281e82ee0431"
         ),
-        qsm: "b91e61bd9200e88146c51badd83676458dbb593e675aac1d583a9372b3d165be",
+        qsm: "6c0d77632af0314d43d333e422bbdbc519864caad694784888f6076ae09c0e5a",
         allometric: "aee9b75920350a9631d740d9d583b4aed231ed15e6938cdca11a27450382c644",
-        main: "358e5173aaab7afbe2799ce1776afe12b7a7288055b633b35290669aec9a45f9",
+        main: "2c78f386a35326179279aaf6d515d9f3ca690d5841fccc71afa355184216318f",
     }
     for module, pinned in expected.items():
         body = Path(module.__file__).resolve().read_bytes().replace(b"\r\n", b"\n")

@@ -164,12 +164,63 @@ class TestCrownsAreNotGround:
         assert with_ground == {tuple(c) for c in cells.tolist()}
         assert classify_ground_array(level).mean() > 0.99
 
-    def test_one_stray_low_return_does_not_clear_the_ground_around_it(self) -> None:
-        """One return per cell, where nothing outvotes a ghost below the surface."""
+    @pytest.mark.parametrize("depth", [4.0, 7.0, 30.0])
+    @pytest.mark.parametrize("echoes", [1, 2, 5])
+    @pytest.mark.parametrize("per_cell", [1, 10])
+    def test_echoes_below_the_ground_do_not_clear_it(self, per_cell, echoes, depth) -> None:
+        """In a sparse cell nothing outvotes them."""
         x, y = np.meshgrid(np.arange(20) + 0.5, np.arange(20) + 0.5)
-        points = np.column_stack([x.ravel(), y.ravel(), np.zeros(400)])
-        points[210, 2] = -6.0
+        ground = np.tile(np.column_stack([x.ravel(), y.ravel(), np.zeros(400)]), (per_cell, 1))
+        below = np.column_stack([10.5 + 0.05 * np.arange(echoes), np.full((echoes, 1), 10.5)])
+        below = np.column_stack([below, -depth - 0.05 * np.arange(echoes)])
 
-        is_ground = classify_ground_array(points)
+        is_ground = classify_ground_array(np.vstack([ground, below]))
 
-        assert is_ground.all()
+        # Only the cell they fell in may go without ground of its own.
+        elsewhere = (ground[:, 0] != 10.5) | (ground[:, 1] != 10.5)
+        assert is_ground[: len(ground)][elsewhere].all()
+        assert not is_ground[len(ground) :].any()
+
+    def test_a_shallow_echo_still_clears_the_cells_beside_it_and_no_more(self) -> None:
+        """Known limit: 3 m down could be a hollow, so distant ground vouches for it."""
+        x, y = np.meshgrid(np.arange(30) + 0.5, np.arange(30) + 0.5)
+        ground = np.column_stack([x.ravel(), y.ravel(), np.zeros(900)])
+        echo = np.array([[15.5, 15.5, -3.0], [15.6, 15.5, -3.0]])
+
+        is_ground = classify_ground_array(np.vstack([ground, echo]))[:900]
+
+        lost = np.hypot(*(ground[~is_ground, :2] - 15.5).T)
+        assert 0 < len(lost) < 25 and lost.max() < 3.0
+
+    def test_ground_seen_through_gaps_in_a_closed_canopy_is_ground(self) -> None:
+        """One return here and there, 12 m below everything around it: near by it
+        looks like an echo. Dropping these lost 25 of the 64 trees found in the
+        tropical development plot."""
+        rng = np.random.default_rng(12)
+        x, y = np.meshgrid(np.arange(1, 30, 4) + 0.5, np.arange(1, 30, 4) + 0.5)
+        ground = np.column_stack([x.ravel(), y.ravel(), 0.1 * x.ravel()])
+        canopy_xy = rng.uniform(0, 30, (12_000, 2))
+        canopy = np.column_stack([canopy_xy, rng.uniform(12, 20, 12_000)])
+
+        is_ground = classify_ground_array(np.vstack([ground, canopy]))
+
+        assert is_ground[: len(ground)].all()
+        assert not is_ground[len(ground) :].any()
+
+    def test_a_hollow_with_enough_returns_is_ground(self) -> None:
+        ground = _flat_plot(30.0, n=6_000)
+        rng = np.random.default_rng(4)
+        hollow = np.column_stack([rng.uniform(10.0, 13.0, (60, 2)), np.full(60, -4.0)])
+
+        is_ground = classify_ground_array(np.vstack([ground, hollow]))
+
+        assert is_ground[len(ground) :].all()
+
+    def test_ground_steeper_than_the_limit_is_lost_and_the_limit_is_known(self) -> None:
+        """45 degrees and the step: what docs/ml/TREE_DETECTION.md promises."""
+        for slope, kept in ((1.0, True), (1.6, False)):
+            ground = _flat_plot(30.0, n=6_000)
+            ground[:, 2] += slope * ground[:, 0]
+            cells = np.floor(ground[:, 0] - ground[:, 0].min()).astype(int)
+            uphill = classify_ground_array(ground)[cells >= 20]
+            assert uphill.any() == kept

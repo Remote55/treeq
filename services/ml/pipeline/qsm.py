@@ -84,10 +84,10 @@ TOTAL_TREE_FORM_FACTOR = 0.587
 # clears that boundary with a margin for 5 further fits out of 571 - 0.9%.
 #
 # The plot path is a different computation - a grid ground classifier, KNN-IDW
-# normalisation and a watershed all run first - so it was measured separately, on
-# a plot built the way tests/test_plot_pipeline_real_trees.py builds one: 16 real
-# Demol scans stood at 14 m spacing on a sloped ground plane, 447,089 points,
-# every stage running for real. All 16 detected and measured, and fit quality is
+# normalisation and, at the time, a watershed ran first - so it was measured
+# separately, on a plot built the way tests/test_plot_pipeline_real_trees.py
+# builds one: 16 real Demol scans stood at 14 m spacing on a sloped ground plane,
+# 447,089 points, every stage running for real. All 16 detected and measured, and fit quality is
 # bimodal: fifteen fits between 0.913 and 1.000, and FEXC14 at 0.537 reading
 # 25.6 cm against a taped 39.8. Any gate from 0.60 to 0.90 drops that one and
 # nothing else, moving plot MAE from 1.61 cm to 0.77 cm and worst-case error from
@@ -96,6 +96,9 @@ TOTAL_TREE_FORM_FACTOR = 0.587
 # Feeding ONE tree to the plot path looks far worse - good and bad fits overlap
 # between 0.10 and 0.69 there - but that is the misuse single_tree.py exists to
 # replace, not evidence about this constant.
+#
+# All of this was measured with the fit that kept the circle holding the most
+# points. _fit_stem_circle replaced it and the threshold was not chosen again.
 #
 # The honest downgrade: 0.20 was a statement about arithmetic, true anywhere.
 # 0.80 is fitted to 65 temperate trees and inherits every limit that cohort has

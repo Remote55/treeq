@@ -103,6 +103,15 @@ class TestTheStemIsChosenNotTheGap:
 
         assert qsm.measure_dbh(_at_breast_height(trunk)) == (kept, 0.0)
 
+    def test_the_reading_kept_from_the_gap_is_refused_however_good_it_looks(self):
+        """A ring of strays in the middle of a wide trunk fits a circle perfectly."""
+        trunk = np.vstack([_arc(1.1, 200, seed=10), _arc(0.3, 40, seed=11)])
+        assert qsm.measure_dbh(_at_breast_height(trunk[200:]))[1] >= GATE, "the premise"
+
+        dbh, quality = qsm.measure_dbh(_at_breast_height(trunk))
+
+        assert dbh == pytest.approx(60.0, abs=1.0) and quality == 0.0
+
     def test_tracking_starts_on_a_stem_when_two_share_the_segment(self):
         """The first slice has the same median, so it had the same gap."""
         rng = np.random.default_rng(5)
@@ -173,18 +182,14 @@ class TestThinSupportIsNotAGoodFit:
         for seed in range(5):
             assert qsm.measure_dbh(_at_breast_height(np.array(points) / 1000), seed=seed)[1] == 0.0
 
-    def test_points_that_leave_the_size_open_are_refused_for_that_alone(self):
-        """Enough of them, all the way round, and too rough to say how big."""
-        rng = np.random.default_rng(2)
-        angle = rng.uniform(0, 2 * math.pi, 14)
-        ring = (0.55 + rng.uniform(-0.019, 0.019, 14))[:, None] * np.column_stack(
-            [np.cos(angle), np.sin(angle)]
-        )
-        circle, reportable = qsm._fit_stem_circle(ring, seed=0)
-        assert reportable, "the premise: this slice passes"
-        with pytest.MonkeyPatch.context() as stricter:
-            stricter.setattr(qsm, "MAX_DBH_MARGIN_CM", 200 * circle.margin * 0.99)
-            assert not qsm._fit_stem_circle(ring, seed=0)[1]
+    def test_points_that_leave_the_size_open_are_refused_for_that_alone(self, monkeypatch):
+        """15 rough points over 130 degrees of an 80 cm stem: give or take 5.2 cm."""
+        rough = np.random.default_rng([1, 1]).normal(0, 0.015, (15, 2))
+        arc = _at_breast_height(_arc(0.40, 15, degrees=130, seed=1) + rough)
+        assert qsm.measure_dbh(arc)[1] == 0.0
+
+        monkeypatch.setattr(qsm, "MAX_DBH_MARGIN_CM", 6.0)
+        assert qsm.measure_dbh(arc)[1] >= GATE, "the premise: nothing else refuses it"
 
     @pytest.mark.parametrize("degrees", [360, 180, 130])
     def test_a_stem_past_the_limit_is_refused_and_not_reported_at_the_limit(self, degrees):
@@ -266,7 +271,7 @@ def test_points_holding_no_circle_are_rarely_reported_as_one():
 def _print_null_model(trials: int = 1000) -> None:
     counts = (5, 6, 8, 10, 15, 20, 30, 50, 200)
     jobs = [(name, n, trials) for name in NULLS for n in counts]
-    with ProcessPoolExecutor(8) as pool:
+    with ProcessPoolExecutor(2) as pool:
         runs = dict(zip(jobs, pool.map(_null_slices, *zip(*jobs, strict=True)), strict=True))
 
     header = "".join(f"{n:>13d}" for n in counts)
@@ -339,8 +344,63 @@ def _print_cost(monkeypatch: pytest.MonkeyPatch) -> None:
             )
 
 
+def _partial_stem(rng: np.random.Generator, degrees: float) -> tuple[float, np.ndarray]:
+    """A stem of any size seen over part of its girth, with bark noise and twigs."""
+    dbh, n = rng.uniform(10, 110), int(rng.choice([20, 50, 150, 400]))
+    arc = _arc(dbh / 200, n, degrees=degrees, seed=int(rng.integers(2**31)))
+    arc += rng.normal(0, rng.choice([0.0, 0.01]), (n, 2))
+    twigs = rng.uniform(-0.5, 0.5, (int(n * rng.choice([0.0, 0.05, 0.12])), 2))
+    return dbh, np.vstack([arc, twigs])
+
+
+def _arc_row(degrees: float, trials: int) -> str:
+    """Reported, and reported more than 5 cm wrong: the fit before this one, and now."""
+    rng = np.random.default_rng(int(degrees))
+    before, now = [], []
+    for seed in range(trials):
+        dbh, xy = _partial_stem(rng, degrees)
+        *centre, radius, ratio = qsm._ransac_circle_fit(xy, rng=np.random.default_rng(seed))
+        with pytest.MonkeyPatch.context() as as_it_was:
+            as_it_was.setattr(qsm, "MIN_SEEN_ARC_DEG", 0.0)
+            if ratio >= GATE and qsm._circle_is_supported(xy, (*centre, radius)):
+                before.append(abs(200 * radius - dbh))
+        reading, quality = qsm.measure_dbh(_at_breast_height(xy), seed=seed)
+        if quality >= GATE:
+            now.append(abs(reading - dbh))
+    cells = [
+        f"{100 * len(off) / trials:10.0f}{100 * sum(o > 5 for o in off) / trials:10.1f}"
+        f"{np.median(off) if off else float('nan'):10.2f}"
+        for off in (before, now)
+    ]
+    return f"{degrees:7.0f}" + " |".join(cells)
+
+
+def _print_arcs(trials: int = 1000) -> None:
+    print("degrees   before: reported %, >5 cm off %, median error cm | now: the same")
+    arcs = (40, 60, 80, 100, 120, 150, 180, 360)
+    with ProcessPoolExecutor(2) as pool:
+        print(*pool.map(_arc_row, arcs, [trials] * len(arcs)), sep="\n")
+
+    print("\nPercent of 100 whole thin stems reported, by points in the slice and share of twigs")
+    print(f"{'DBH cm':>7s}" + "".join(f"{f'{n} / {t}%':>12s}" for n in (40, 100, 400) for t in (0, 5, 12)))
+    for dbh in (5, 6, 8, 10, 12, 15, 20):
+        row = ""
+        for n in (40, 100, 400):
+            for twigs in (0, 5, 12):
+                rng = np.random.default_rng([dbh, n, twigs])
+                kept = 0
+                for seed in range(100):
+                    ring = _arc(dbh / 200, n - n * twigs // 100, seed=int(rng.integers(2**31)))
+                    xy = np.vstack([ring, rng.uniform(-0.3, 0.3, (n * twigs // 100, 2))])
+                    kept += qsm.measure_dbh(_at_breast_height(xy), seed=seed)[1] >= GATE
+                row += f"{kept:12d}"
+        print(f"{dbh:7d}{row}")
+
+
 if __name__ == "__main__":
-    if sys.argv[1:] == ["cost"]:
+    if sys.argv[1:] == ["arcs"]:
+        _print_arcs()
+    elif sys.argv[1:] == ["cost"]:
         _print_cost(pytest.MonkeyPatch())
     else:
         _print_null_model()

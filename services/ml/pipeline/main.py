@@ -32,12 +32,13 @@ from pipeline.provenance import (
 if TYPE_CHECKING:
     from pipeline.allometric import CarbonResult
 
-PIPELINE_VERSION = "0.4.0"
+PIPELINE_VERSION = "0.5.0"
 
 #: What the input file holds. The caller has to say, and this is never guessed,
-#: because a wrong answer does not announce itself. The plot path finds nothing
-#: in a lone tree. The single-tree path is worse: handed a whole plot it can fit
-#: one stem perfectly well and report it, at full fit quality, as the only tree.
+#: because a wrong answer does not announce itself. The plot path takes the foot
+#: of a lone tree for the ground and reads the diameter further from the tape.
+#: The single-tree path is worse: handed a whole plot it can fit one stem
+#: perfectly well and report it, at full fit quality, as the only tree.
 InputMode = Literal["plot", "single_tree"]
 
 # Class code for "ground, or not claimed by any tree" in the segmented PLY the

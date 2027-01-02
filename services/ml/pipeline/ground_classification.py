@@ -40,9 +40,49 @@ GROUND_RANK = 3
 MAX_GROUND_SLOPE = 1.0
 GROUND_STEP_M = 0.5
 
+#: Fewest low returns that are believed to be a surface. Echoes below the ground
+#: come in ones and twos; lasnoise likewise calls five or fewer returns on their
+#: own noise by default.
+MIN_GROUND_RETURNS = 6
+#: Under a closed canopy real ground shows through in ones and twos as well. What
+#: tells it from an echo is that other low returns, as far as this, lie level
+#: with it to within this slope. Chosen on development plots.
+GROUND_AGREES_WITHIN_M = 10.0
+GROUND_AGREES_SLOPE = 0.3
 
-def _stands_off_the_ground(cells: np.ndarray, backed: np.ndarray) -> np.ndarray:
-    """Which cells' lowest points are too far above lower ones nearby to be ground.
+
+def _is_backed_up(
+    cells: np.ndarray, lowest: np.ndarray, distance: np.ndarray, near: np.ndarray
+) -> np.ndarray:
+    """Which candidates have MIN_GROUND_RETURNS that could be one surface with them.
+
+    `lowest` holds the lowest z values of each cell (M, MIN_GROUND_RETURNS),
+    padded with inf where the cell holds fewer.
+    """
+    z = cells[:, 2:]
+    own = (lowest <= z + GROUND_STEP_M).sum(axis=1)
+    returns = own.copy()
+    for k in range(near.shape[1]):
+        ceiling = z + MAX_GROUND_SLOPE * distance[:, k : k + 1] + GROUND_STEP_M
+        returns += (lowest[near[:, k]] <= ceiling).sum(axis=1)
+    backed = returns >= MIN_GROUND_RETURNS
+
+    tree = cKDTree(cells[:, :2])
+    for alone in np.array_split(np.flatnonzero(~backed), max(1, int((~backed).sum()) // 1000)):
+        around = tree.query_ball_point(cells[alone, :2], GROUND_AGREES_WITHIN_M)
+        size = np.array([len(cell) for cell in around], dtype=np.int64)
+        if not size.sum():
+            continue
+        me, other = np.repeat(alone, size), np.concatenate(around).astype(np.int64)
+        apart = np.hypot(*(cells[me, :2] - cells[other, :2]).T)
+        level = np.abs(cells[me, 2] - cells[other, 2]) <= GROUND_AGREES_SLOPE * apart + GROUND_STEP_M
+        agree = np.bincount(np.repeat(np.arange(len(alone)), size), level * own[other], len(alone))
+        backed[alone] = agree >= MIN_GROUND_RETURNS
+    return backed
+
+
+def _stands_off_the_ground(cells: np.ndarray, lowest: np.ndarray) -> np.ndarray:
+    """Which cells' candidates are not ground: a crown's underside, or an echo.
 
     A cell with no ground return still has a lowest point, and under a closed
     crown that point is a leaf. Nothing used to check it against its neighbours,
@@ -51,32 +91,33 @@ def _stands_off_the_ground(cells: np.ndarray, backed: np.ndarray) -> np.ndarray:
 
     `cells` holds each cell's candidate (M, 3). Ground spreads outward from the
     low ones, climbing no faster than MAX_GROUND_SLOPE; a candidate above that
-    surface is not ground. A candidate speaks for its neighbours only if a
-    second return agrees with it, in its own cell (`backed`) or in one beside
-    it: a single stray point below the surface would otherwise clear the real
-    ground all around it.
+    surface is not ground.
+
+    Nor is one that too few returns back up. Two echoes below the surface used
+    to be enough to clear the real ground all around them, and with it every
+    tree of a sparse plot.
     """
     n = len(cells)
     if n < 2:
         return np.zeros(n, dtype=bool)
     distance, near = cKDTree(cells[:, :2]).query(cells[:, :2], k=np.arange(2, min(9, n) + 1))
-    level = np.abs(cells[near, 2] - cells[:, 2:]) <= MAX_GROUND_SLOPE * distance + GROUND_STEP_M
-    sources = np.flatnonzero(backed | (level & (distance <= 2.0)).any(axis=1))
+    backed = _is_backed_up(cells, lowest, distance, near)
+    sources = np.flatnonzero(backed)
     if len(sources) == 0:
         return np.zeros(n, dtype=bool)
     start = np.repeat(np.arange(n), near.shape[1])
-    lowest = cells[:, 2].min()
+    floor = cells[:, 2].min()
     # An extra node `n` is joined to every source at that source's height, so the
     # cheapest path to a cell is the highest the ground could have risen to there.
     # The tiny offsets keep zero-length links from reading as missing ones.
     cost = np.concatenate([
-        MAX_GROUND_SLOPE * distance.ravel() + 1e-9, cells[sources, 2] - lowest + 1e-9
+        MAX_GROUND_SLOPE * distance.ravel() + 1e-9, cells[sources, 2] - floor + 1e-9
     ])
     rows = np.concatenate([start, np.full(len(sources), n)])
     columns = np.concatenate([near.ravel(), sources])
     links = csr_matrix((cost, (rows, columns)), shape=(n + 1, n + 1))
-    reachable = dijkstra(links, directed=False, indices=n)[:n] + lowest
-    return cells[:, 2] > reachable + GROUND_STEP_M
+    reachable = dijkstra(links, directed=False, indices=n)[:n] + floor
+    return ~backed | (cells[:, 2] > reachable + GROUND_STEP_M)
 
 
 def classify_ground_array(
@@ -93,7 +134,8 @@ def classify_ground_array(
        lowest Z — an order statistic from the bottom, so it does not move when
        the cell fills up with trunk and branch returns
     3. A candidate that stands further above its surroundings than ground can
-       climb is the underside of a crown, and its cell holds no ground
+       climb is the underside of a crown, and one that hardly any return backs
+       up is an echo; the cell of either holds no ground
     4. Any point within `z_threshold` meters of its cell's candidate ground
        elevation is labelled ground
 
@@ -133,6 +175,7 @@ def classify_ground_array(
 
     # Per-cell ground-candidate elevation
     candidate = np.zeros(len(cell_ids), dtype=np.int64)
+    lowest = np.full((len(cell_ids), MIN_GROUND_RETURNS), np.inf)
     # Vectorised per-cell order statistic via argsort/groupby pattern
     order = np.argsort(cell_id, kind="stable")
     sorted_cells = cell_id[order]
@@ -170,10 +213,11 @@ def classify_ground_array(
         # the percentile had.
         rank = min(GROUND_RANK, 1 + (end - start) // 25)
         candidate[cell] = order[by_height[rank - 1]]
+        bottom = by_height[:MIN_GROUND_RETURNS]
+        lowest[cell, : len(bottom)] = sorted_z[bottom]
 
     ground_z = z[candidate]
-    backed = np.bincount(cell_id, z <= ground_z[cell_id] + GROUND_STEP_M) >= 2
-    ground_z[_stands_off_the_ground(points[candidate], backed)] = -np.inf
+    ground_z[_stands_off_the_ground(points[candidate], lowest)] = -np.inf
 
     # Each point's threshold = its cell's ground candidate + tolerance
     is_ground = z <= (ground_z[cell_id] + z_threshold)
