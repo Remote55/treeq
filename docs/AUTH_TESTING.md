@@ -166,7 +166,7 @@ The trigger `on_auth_user_created` should have inserted a row in `public.users` 
 ### Option B: Via psql (if installed)
 
 ```bash
-psql "postgresql://postgres.umuszxwwwxyvqxwhlpxf:Remote21022549@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres" \
+psql "postgresql://postgres.<project-ref>:<password>@<pooler-host>:5432/postgres" \
   -c "SELECT id, email, name, role FROM public.users;"
 ```
 
@@ -179,7 +179,7 @@ import asyncio, asyncpg
 async def main():
     conn = await asyncpg.connect(
         host='aws-1-ap-southeast-1.pooler.supabase.com', port=5432,
-        user='postgres.umuszxwwwxyvqxwhlpxf', password='Remote21022549',
+        user='postgres.umuszxwwwxyvqxwhlpxf', password='<password>',
         database='postgres', statement_cache_size=0)
     rows = await conn.fetch('SELECT id, email, name, role, created_at FROM public.users')
     for r in rows: print(dict(r))
