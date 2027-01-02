@@ -24,10 +24,10 @@
 ```text
 Input .las/.laz/.ply/.txt/.xyz/.csv
   │
-  ├─ 1. Percentile-grid ground segmentation
+  ├─ 1. Lowest-rank-grid ground segmentation + slope filter
   ├─ 2. KNN-IDW height normalization
-  ├─ 3. Max-Z CHM + morphology
-  ├─ 4. Local maxima + watershed tree segmentation
+  ├─ 3. (CHM ไม่ได้ใช้ในเส้นทางนี้แล้ว)
+  ├─ 4. Stem-seeded shortest-path tree segmentation
   ├─ 5. tlsep/PCA wood-leaf baseline
   │       └─ PointNet++ backend: Experimental, ต้องระบุ checkpoint
   ├─ 6. RANSAC DBH + max-Z height + taper volume
@@ -49,19 +49,15 @@ Algorithm identity ของแต่ละ run ถูกแนบใน `metada
 ## Step 1: Ground segmentation
 
 **Status:** Implemented
-**Code identity:** `percentile_grid`
+**Code identity:** `lowest_rank_grid_slope_filter`
 **File:** `services/ml/pipeline/ground_classification.py`
 
-โค้ดแบ่งแกน XY เป็น grid ขนาด default 1 เมตร หา percentile ที่ 5 ของ Z ในแต่ละ cell
-แล้วจัดจุดที่สูงไม่เกิน candidate ground + 0.3 เมตรเป็น ground
+โค้ดแบ่งแกน XY เป็นช่องขนาด 1 เมตร ใช้จุดที่ต่ำเป็นอันดับ 3 ของช่องเป็นระดับพื้น (ช่องที่มีจุดน้อยใช้อันดับ 1–2)
+ช่องที่ระดับพื้นสูงกว่าช่องข้างเคียงเกินความชัน 45° บวก 0.5 เมตร ถือว่าเป็นใต้เรือนยอด ไม่มีพื้นในช่องนั้น
+แล้วจัดจุดที่สูงไม่เกินระดับพื้น + 0.3 เมตรเป็น ground
 
 ```python
-classify_ground_array(
-    points,
-    grid_resolution=1.0,
-    percentile=5.0,
-    z_threshold=0.3,
-)
+classify_ground_array(points, grid_resolution=1.0, z_threshold=0.3)
 ```
 
 นี่เป็น heuristic ที่อ้างอิงแนวคิด ground filtering แต่ **ไม่ใช่ Cloth Simulation Filter (CSF)**
@@ -80,8 +76,8 @@ classify_ground_array(
 
 ## Step 3: Canopy Height Model
 
-**Status:** Implemented
-**Code identity:** `max_z_morphology`
+**Status:** Implemented แต่ `process_points` ไม่ได้เรียกแล้ว ขั้นแยกต้นไม่ใช้ raster เก็บไว้เป็นตัวเทียบ
+**Code identity:** `not_run` (ผลที่ออกก่อนเปลี่ยนวิธีบันทึกไว้เป็น `max_z_morphology`)
 **File:** `services/ml/pipeline/canopy_height_model.py`
 
 Rasterize maximum normalized Z ต่อ cell ที่ resolution default 0.5 เมตร แล้วใช้ morphological closing
@@ -93,15 +89,16 @@ pit-free เป็น Phase 2 target ที่ระบุใน source comments
 ## Step 4: Individual-tree segmentation
 
 **Status:** Implemented
-**Code identity:** `watershed`
-**File:** `services/ml/pipeline/tree_segmentation.py`
+**Code identity:** `stem_seeded_shortest_path`
+**File:** `services/ml/pipeline/tree_segmentation.py` (`segment_trees`)
 
-1. ตัด CHM ต่ำกว่า `min_height=4.0 m`
-2. หา local maxima ด้วย `min_distance=3` pixels
-3. ใช้ maxima เป็น markers ของ watershed บน negative CHM
-4. map labels กลับไปยัง points และไม่ assign จุดต่ำกว่า 1.5 เมตร
+1. หาลำต้นจากจุดที่สูง 0.5–5 เมตร ตรงไหนมีจุดต่อเนื่องในแนวตั้งเด่นกว่ารอบข้าง ตรงนั้นคือลำต้น
+2. ให้แต่ละลำต้นรับจุดที่เดินมาถึงได้ด้วยระยะทางสั้นที่สุดผ่านตัว point cloud
+3. เรือนยอดที่ไม่มีลำต้นไหนเดินถึง ใช้ยอดเป็นจุดเริ่มแทน
+4. ตัดสิ่งที่เตี้ยกว่า 3 เมตรหรือมีจุดน้อยกว่า 10 จุดออก จุดที่ต่ำกว่า 0.2 เมตรไม่เป็นของต้นไหน
 
-ผลคือ integer tree IDs โดย `0` หมายถึง unassigned
+ผลคือ integer tree IDs โดย `0` หมายถึง unassigned ที่มาของวิธีและผลวัดอยู่ใน
+[TREE_DETECTION.md](TREE_DETECTION.md) วิธีเดิม (`watershed_segmentation`) เก็บไว้เป็นตัวเทียบ
 
 ## Step 5: Wood-leaf segmentation
 
@@ -200,10 +197,10 @@ TGO Forestry Guideline 2017 ต้นฉบับยังเป็นงาน�
   "checkpoint_sha256": null,
   "input_sha256": "<normalized XYZ SHA-256>",
   "algorithms": {
-    "ground_segmentation": "percentile_grid",
+    "ground_segmentation": "lowest_rank_grid_slope_filter",
     "height_normalization": "knn_idw",
-    "chm": "max_z_morphology",
-    "tree_segmentation": "watershed",
+    "chm": "not_run",
+    "tree_segmentation": "stem_seeded_shortest_path",
     "wood_leaf": "tlsep",
     "qsm": "ransac_dbh_maxz_height_taper_volume",
     "species": "stub",

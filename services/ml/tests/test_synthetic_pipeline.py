@@ -84,10 +84,18 @@ def test_step4_watershed_detects_trees(synth_plot):
     labels_2d = tree_segmentation.watershed_segmentation(chm, min_height=3.0, min_distance=5)
     n_detected = int(labels_2d.max())
     # Heuristic watershed sometimes over-segments wide canopies; we just want
-    # to confirm it finds *at least* the truth count (Phase 2 will tune via
-    # marker-controlled watershed).
+    # to confirm it finds *at least* the truth count. This is the former method,
+    # kept as a baseline; the pipeline runs the one in the next test.
     assert n_detected >= len(trees), f"Detected {n_detected}, truth {len(trees)}"
     assert n_detected <= len(trees) * 3, f"Detected {n_detected} — over-segmenting badly"
+
+
+def test_step4_finds_exactly_the_trees(synth_plot):
+    points, _, trees = synth_plot
+    mask = ground_classification.classify_ground_array(points)
+    norm = height_normalization.normalize_height_array(points, mask)
+
+    assert int(tree_segmentation.segment_trees(norm).max()) == len(trees)
 
 
 def test_step5_wood_leaf_finds_wood(synth_plot):
@@ -141,9 +149,7 @@ def test_end_to_end_no_exceptions(synth_plot):
     points, _, _ = synth_plot
     ground_mask = ground_classification.classify_ground_array(points)
     norm = height_normalization.normalize_height_array(points, ground_mask)
-    chm, transform = canopy_height_model.compute_chm_array(norm, resolution=0.5, min_height=0.5)
-    labels_2d = tree_segmentation.watershed_segmentation(chm, min_height=3.0, min_distance=5)
-    tree_ids = tree_segmentation.assign_points_to_trees(norm, labels_2d, transform)
+    tree_ids = tree_segmentation.segment_trees(norm)
     tree_clouds = tree_segmentation.extract_tree_points(norm, tree_ids)
     assert len(tree_clouds) > 0
 

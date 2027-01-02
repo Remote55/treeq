@@ -213,7 +213,6 @@ def _measure_plot(
     """Find the trees in a plot and measure each one."""
     from pipeline import (
         allometric,
-        canopy_height_model,
         ground_classification,
         height_normalization,
         qsm,
@@ -227,14 +226,10 @@ def _measure_plot(
     progress("height_normalization", 25)
     norm = height_normalization.normalize_height_array(points, ground_mask)
 
-    progress("canopy_height_model", 35)
-    chm, transform = canopy_height_model.compute_chm_array(norm, resolution=0.5, min_height=0.5)
-
-    progress("tree_segmentation", 45)
-    labels_2d = tree_segmentation.watershed_segmentation(chm, min_height=3.0, min_distance=5)
-    # min_height=0.2 (not the 1.5 default) so the breast-height slice (1.3 m)
-    # survives — otherwise QSM can't measure DBH and every tree is dropped.
-    tree_ids = tree_segmentation.assign_points_to_trees(norm, labels_2d, transform, min_height=0.2)
+    progress("tree_segmentation", 35)
+    # min_height=0.2 so the breast-height slice (1.3 m) survives; otherwise
+    # QSM can't measure DBH and every tree is dropped.
+    tree_ids = tree_segmentation.segment_trees(norm, min_height=0.2)
     tree_clouds = tree_segmentation.extract_tree_points(norm, tree_ids)
 
     progress("wood_leaf_separation", 60)
@@ -397,9 +392,9 @@ def process_points(
 ) -> PipelineResult:
     """Run the pipeline on an in-memory (N, 3) point cloud.
 
-    Steps for a plot: ground classification -> height normalization -> CHM ->
-    tree detection -> (per tree) wood/leaf -> QSM -> allometric carbon. A single
-    tree goes straight to wood/leaf; see pipeline.single_tree.
+    Steps for a plot: ground classification -> height normalization -> tree
+    detection -> (per tree) wood/leaf -> QSM -> allometric carbon. A single tree
+    goes straight to wood/leaf; see pipeline.single_tree.
     (Species classification is Phase 2; `default_species` selects the
     allometric equation, else the Chave pantropical fallback is used.)
 

@@ -13,10 +13,10 @@ from typing import Any
 import numpy as np
 
 ALGORITHM_MAP = {
-    "ground_segmentation": "lowest_rank_grid",
+    "ground_segmentation": "lowest_rank_grid_slope_filter",
     "height_normalization": "knn_idw",
-    "chm": "max_z_morphology",
-    "tree_segmentation": "watershed",
+    "chm": "not_run",
+    "tree_segmentation": "stem_seeded_shortest_path",
     "wood_leaf": "tlsep",
     "qsm": "ransac_dbh_maxz_height_taper_volume",
     "species": "stub",

@@ -91,14 +91,12 @@ def run_shipped_pipeline(points: np.ndarray) -> ShippedRun:
         return wrapper
 
     classify = ground_classification.classify_ground_array
-    assign = tree_segmentation.assign_points_to_trees
+    segment = tree_segmentation.segment_trees
     with (
         mock.patch.object(
             ground_classification, "classify_ground_array", record("ground", classify)
         ),
-        mock.patch.object(
-            tree_segmentation, "assign_points_to_trees", record("segment", assign)
-        ),
+        mock.patch.object(tree_segmentation, "segment_trees", record("segment", segment)),
     ):
         result = process_points(points)
     return ShippedRun(

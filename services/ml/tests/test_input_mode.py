@@ -20,7 +20,6 @@ from click.testing import CliRunner
 
 from pipeline import (
     allometric,
-    canopy_height_model,
     ground_classification,
     height_normalization,
     qsm,
@@ -78,11 +77,7 @@ class TestPlotModeIsUntouched:
         """
         ground = ground_classification.classify_ground_array(plot_points)
         norm = height_normalization.normalize_height_array(plot_points, ground)
-        chm, transform = canopy_height_model.compute_chm_array(
-            norm, resolution=0.5, min_height=0.5
-        )
-        basins = tree_segmentation.watershed_segmentation(chm, min_height=3.0, min_distance=5)
-        ids = tree_segmentation.assign_points_to_trees(norm, basins, transform, min_height=0.2)
+        ids = tree_segmentation.segment_trees(norm, min_height=0.2)
         clouds = tree_segmentation.extract_tree_points(norm, ids)
         segmenter = wood_leaf_separation.WoodLeafSegmenter(model_path=None, backend="tlsep")
 
@@ -136,7 +131,7 @@ class TestPlotModeIsUntouched:
 
         assert silent == explicit
         assert silent.metadata["input_mode"] == "plot"
-        assert silent.metadata["algorithms"]["tree_segmentation"] == "watershed"
+        assert silent.metadata["algorithms"]["tree_segmentation"] == "stem_seeded_shortest_path"
 
 
 class TestSingleTreeMode:
@@ -189,8 +184,7 @@ class TestSingleTreeMode:
 
         monkeypatch.setattr(ground_classification, "classify_ground_array", must_not_run)
         monkeypatch.setattr(height_normalization, "normalize_height_array", must_not_run)
-        monkeypatch.setattr(canopy_height_model, "compute_chm_array", must_not_run)
-        monkeypatch.setattr(tree_segmentation, "watershed_segmentation", must_not_run)
+        monkeypatch.setattr(tree_segmentation, "segment_trees", must_not_run)
 
         metadata = process_points(lone_tree[0], input_mode="single_tree").metadata
 

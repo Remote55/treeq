@@ -25,12 +25,58 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
+from scipy.sparse import csr_matrix
+from scipy.sparse.csgraph import dijkstra
+from scipy.spatial import cKDTree
 
 #: Which point, counting up from the lowest in a grid cell, is taken as the
 #: ground candidate. 1 would be the true minimum and would follow any single
 #: low outlier; 3 tolerates two of them. It is deliberately not a fraction of
 #: the cell's population — see the note in classify_ground_array.
 GROUND_RANK = 3
+
+#: Steepest ground believed, as rise over run (1.0 is 45 degrees), and the
+#: roughness allowed on top of it.
+MAX_GROUND_SLOPE = 1.0
+GROUND_STEP_M = 0.5
+
+
+def _stands_off_the_ground(cells: np.ndarray, backed: np.ndarray) -> np.ndarray:
+    """Which cells' lowest points are too far above lower ones nearby to be ground.
+
+    A cell with no ground return still has a lowest point, and under a closed
+    crown that point is a leaf. Nothing used to check it against its neighbours,
+    so the crown's underside became the floor and every height above it was
+    short: see docs/ml/TREE_DETECTION.md for how often.
+
+    `cells` holds each cell's candidate (M, 3). Ground spreads outward from the
+    low ones, climbing no faster than MAX_GROUND_SLOPE; a candidate above that
+    surface is not ground. A candidate speaks for its neighbours only if a
+    second return agrees with it, in its own cell (`backed`) or in one beside
+    it: a single stray point below the surface would otherwise clear the real
+    ground all around it.
+    """
+    n = len(cells)
+    if n < 2:
+        return np.zeros(n, dtype=bool)
+    distance, near = cKDTree(cells[:, :2]).query(cells[:, :2], k=np.arange(2, min(9, n) + 1))
+    level = np.abs(cells[near, 2] - cells[:, 2:]) <= MAX_GROUND_SLOPE * distance + GROUND_STEP_M
+    sources = np.flatnonzero(backed | (level & (distance <= 2.0)).any(axis=1))
+    if len(sources) == 0:
+        return np.zeros(n, dtype=bool)
+    start = np.repeat(np.arange(n), near.shape[1])
+    lowest = cells[:, 2].min()
+    # An extra node `n` is joined to every source at that source's height, so the
+    # cheapest path to a cell is the highest the ground could have risen to there.
+    # The tiny offsets keep zero-length links from reading as missing ones.
+    cost = np.concatenate([
+        MAX_GROUND_SLOPE * distance.ravel() + 1e-9, cells[sources, 2] - lowest + 1e-9
+    ])
+    rows = np.concatenate([start, np.full(len(sources), n)])
+    columns = np.concatenate([near.ravel(), sources])
+    links = csr_matrix((cost, (rows, columns)), shape=(n + 1, n + 1))
+    reachable = dijkstra(links, directed=False, indices=n)[:n] + lowest
+    return cells[:, 2] > reachable + GROUND_STEP_M
 
 
 def classify_ground_array(
@@ -46,7 +92,9 @@ def classify_ground_array(
     2. In each cell, the candidate ground elevation is the GROUND_RANK-th
        lowest Z — an order statistic from the bottom, so it does not move when
        the cell fills up with trunk and branch returns
-    3. Any point within `z_threshold` meters of its cell's candidate ground
+    3. A candidate that stands further above its surroundings than ground can
+       climb is the underside of a crown, and its cell holds no ground
+    4. Any point within `z_threshold` meters of its cell's candidate ground
        elevation is labelled ground
 
     Args:
@@ -84,7 +132,7 @@ def classify_ground_array(
     cell_ids, cell_id = np.unique(cell_key, return_inverse=True)
 
     # Per-cell ground-candidate elevation
-    ground_z = np.full(len(cell_ids), np.inf)
+    candidate = np.zeros(len(cell_ids), dtype=np.int64)
     # Vectorised per-cell order statistic via argsort/groupby pattern
     order = np.argsort(cell_id, kind="stable")
     sorted_cells = cell_id[order]
@@ -97,7 +145,7 @@ def classify_ground_array(
         if end <= start:
             continue
         cell = sorted_cells[start]
-        cell_z = np.sort(sorted_z[start:end])
+        by_height = start + np.argsort(sorted_z[start:end], kind="stable")
         # A rank from the bottom, not a percentile of everything in the cell.
         #
         # A percentile asks "how far up this cell's points is the 5% mark",
@@ -120,8 +168,12 @@ def classify_ground_array(
         # floor. So k climbs to GROUND_RANK as the cell fills and is capped
         # there - it never tracks the population upward, which is the failure
         # the percentile had.
-        rank = min(GROUND_RANK, 1 + len(cell_z) // 25)
-        ground_z[cell] = cell_z[rank - 1]
+        rank = min(GROUND_RANK, 1 + (end - start) // 25)
+        candidate[cell] = order[by_height[rank - 1]]
+
+    ground_z = z[candidate]
+    backed = np.bincount(cell_id, z <= ground_z[cell_id] + GROUND_STEP_M) >= 2
+    ground_z[_stands_off_the_ground(points[candidate], backed)] = -np.inf
 
     # Each point's threshold = its cell's ground candidate + tolerance
     is_ground = z <= (ground_z[cell_id] + z_threshold)

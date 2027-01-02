@@ -985,6 +985,24 @@ def test_default_pipeline_file_and_tlsep_default_are_unchanged():
       That bound is deliberately not the qsm.TOTAL_TREE_FORM_FACTOR ceiling used
       for species equations. 0.587 was measured on 65 Belgian temperate trees
       and flags Chave itself. A solid cylinder of ironwood is physics.
+
+    - Everything but height_normalization.py and wood_leaf_separation.py, and the
+      plot numbers move. Five changes, each with its own commit:
+
+      tree_segmentation.py and ground_classification.py find trees by their
+      stems instead of by the top surface of the canopy, and no longer take the
+      underside of a crown for the floor. docs/ml/TREE_DETECTION.md has the
+      measurements on 66 development plots.
+
+      qsm.py refuses a circle that too few points support, and looks for the
+      stem rather than the middle of the slice. A merged segment had reported a
+      76 cm tree from eight points. Every published Demol and Cameroon figure is
+      unchanged; docs/ml/DBH_SUPPORT.md says what it costs on thin clouds.
+
+      main.py can be told its input is one tree, and hands it to single_tree.py.
+      canopy_height_model.py bounds its raster; the plot path no longer calls it.
+
+      allometric.py changed its notes, not its arithmetic.
     """
     from pipeline import (
         allometric,
@@ -1000,23 +1018,23 @@ def test_default_pipeline_file_and_tlsep_default_are_unchanged():
     pipeline_main = main
     expected = {
         ground_classification: (
-            "3ff349981e8cec233602605d4e6d0d34c24ac8cf47d805bc23c6cd1a072b4247"
+            "a414ea633fa0f968c3d9b96d9f0bf8a9a405850df1bd1d1767a47eddaae6d404"
         ),
         height_normalization: (
             "c6d022d1259ff4f73a5f7306954bda34d06d1aa28bd446dcea9f7ffb50561e0d"
         ),
         canopy_height_model: (
-            "914a89e0be9490d37dfc7d3620f4421c4b60a33fbc6c947e505cff7ba24c414f"
+            "2858acdc9b50e5c7a13d5d34697bbd7055da8e23e10cac11daa06dbeac1fbc69"
         ),
         tree_segmentation: (
-            "d7da9f066ff7f6309bbbd307a04ae4ebde6cdbeebdd77ec24dc61cef700e5939"
+            "0bf810d18f84230f0a54b807d04c8ab70c5ca3615a070aaf78410fb716d35df2"
         ),
         wood_leaf_separation: (
             "ee9cf7e55c930094af4b37584518a4a1de338201e5cb3591c8e9281e82ee0431"
         ),
-        qsm: "9e3e1d025088be81c968a9ca5127de235e5a1c99ebd59319bc2e80272cbb5e9d",
-        allometric: "1b5a3ec703e1cb0d5276086eaeef443b235b71d0fc94ac93cf6ea311880cf726",
-        main: "8531dcb526dfa910d814dba3e5bd274fc5fe0aab80c14122e87742c11dcafd79",
+        qsm: "b91e61bd9200e88146c51badd83676458dbb593e675aac1d583a9372b3d165be",
+        allometric: "aee9b75920350a9631d740d9d583b4aed231ed15e6938cdca11a27450382c644",
+        main: "358e5173aaab7afbe2799ce1776afe12b7a7288055b633b35290669aec9a45f9",
     }
     for module, pinned in expected.items():
         body = Path(module.__file__).resolve().read_bytes().replace(b"\r\n", b"\n")

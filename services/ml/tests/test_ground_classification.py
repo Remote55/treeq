@@ -118,3 +118,58 @@ class TestCorrectness:
     def test_rejects_input_that_is_not_xyz(self) -> None:
         with pytest.raises(ValueError):
             classify_ground_array(np.zeros((5, 2)))
+
+
+class TestCrownsAreNotGround:
+    """A cell with no ground return still has a lowest point.
+
+    Under a closed crown that point is a leaf, and it used to be called ground
+    whatever its neighbours said, so the crown above it measured a metre or two
+    tall and no tree was found there.
+    """
+
+    def _under_a_crown(self, slope: float) -> tuple[np.ndarray, np.ndarray]:
+        """Ground everywhere except beneath a crown 8 m wide, 12 m up."""
+        rng = np.random.default_rng(11)
+        xy = rng.uniform(0.0, 30.0, size=(6_000, 2))
+        open_sky = np.linalg.norm(xy - 15.0, axis=1) > 4.0
+        ground = np.column_stack([xy[open_sky], xy[open_sky, 0] * slope])
+        crown_xy = 15.0 + rng.uniform(-4.0, 4.0, size=(3_000, 2))
+        crown = np.column_stack([
+            crown_xy, crown_xy[:, 0] * slope + rng.uniform(12.0, 20.0, len(crown_xy))
+        ])
+        return ground, crown
+
+    @pytest.mark.parametrize("slope", [0.0, 0.25])
+    def test_the_underside_of_a_crown_is_not_ground(self, slope: float) -> None:
+        ground, crown = self._under_a_crown(slope)
+
+        is_ground = classify_ground_array(np.vstack([ground, crown]))
+
+        assert not is_ground[len(ground) :].any()
+        assert is_ground[: len(ground)].mean() > 0.95
+
+    def test_a_hillside_is_still_ground(self) -> None:
+        """The steepest slope believed is 45 degrees; 39 must lose nothing."""
+        ground = _flat_plot(30.0, n=6_000)
+        ground[:, 2] += 0.8 * ground[:, 0]
+        level = _flat_plot(30.0, n=6_000)
+
+        on_the_hill = classify_ground_array(ground)
+
+        # The 0.3 m band is thin against 0.8 m of rise across one cell, so part
+        # of every cell falls outside it, here as before the filter existed.
+        cells = np.floor(ground[:, :2] - ground[:, :2].min(axis=0)).astype(int)
+        with_ground = {tuple(c) for c in cells[on_the_hill].tolist()}
+        assert with_ground == {tuple(c) for c in cells.tolist()}
+        assert classify_ground_array(level).mean() > 0.99
+
+    def test_one_stray_low_return_does_not_clear_the_ground_around_it(self) -> None:
+        """One return per cell, where nothing outvotes a ghost below the surface."""
+        x, y = np.meshgrid(np.arange(20) + 0.5, np.arange(20) + 0.5)
+        points = np.column_stack([x.ravel(), y.ravel(), np.zeros(400)])
+        points[210, 2] = -6.0
+
+        is_ground = classify_ground_array(points)
+
+        assert is_ground.all()
