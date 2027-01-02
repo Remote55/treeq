@@ -1021,6 +1021,22 @@ def test_default_pipeline_file_and_tlsep_default_are_unchanged():
       ground_classification.py let two echoes under the ground clear the real
       ground around them. tree_segmentation.py bounds a search that grew with the
       height of a stray return. main.py is pipeline version 0.5.0.
+
+    - qsm.py, ground_classification.py and main.py (0.5.1), and the published
+      diameters may move again. A second audit, on synthetic points only, broke
+      the entry above:
+
+      qsm.py took a stem for round. An oval one seen from one side came back up
+      to 11 cm out with a claimed margin of 0.5; the margin now allows for a stem
+      10% out of round. And a few loose points stretched 60 degrees of bark to
+      the 120 asked for; now 100 degrees have to hold nine points in ten.
+
+      ground_classification.py let echoes under a hillside be vouched for by the
+      ground further down it, and dropped sparse ground on slopes over 30
+      degrees. Ground may now be tilted, and nothing under smooth ground is
+      ground. Scores on the 66 development plots: the same trees.
+
+      Written before the cohorts or the exam plots were run with it.
     """
     from pipeline import (
         allometric,
@@ -1036,7 +1052,7 @@ def test_default_pipeline_file_and_tlsep_default_are_unchanged():
     pipeline_main = main
     expected = {
         ground_classification: (
-            "4b1d3eedfa59451679fd2eaa06429f1e7724076ac624e165ebfb8d20eab33b97"
+            "847595829b1841298659f6ae4eaa349949d1bf511b5f9afe3572cc7e71b5df1e"
         ),
         height_normalization: (
             "c6d022d1259ff4f73a5f7306954bda34d06d1aa28bd446dcea9f7ffb50561e0d"
@@ -1050,9 +1066,9 @@ def test_default_pipeline_file_and_tlsep_default_are_unchanged():
         wood_leaf_separation: (
             "ee9cf7e55c930094af4b37584518a4a1de338201e5cb3591c8e9281e82ee0431"
         ),
-        qsm: "6c0d77632af0314d43d333e422bbdbc519864caad694784888f6076ae09c0e5a",
+        qsm: "a3d4bf3966573034ef4fc3c3f3a796b0079163996bfcddbc405815f0e5509f9a",
         allometric: "aee9b75920350a9631d740d9d583b4aed231ed15e6938cdca11a27450382c644",
-        main: "2c78f386a35326179279aaf6d515d9f3ca690d5841fccc71afa355184216318f",
+        main: "d33473f13edb1a87aed79b2d8d4c4ae0db6aee6fb0800adbb0b80c3d220e6ffe",
     }
     for module, pinned in expected.items():
         body = Path(module.__file__).resolve().read_bytes().replace(b"\r\n", b"\n")

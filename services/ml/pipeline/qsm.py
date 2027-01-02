@@ -1,8 +1,9 @@
 """Step 6: Quantitative Structure Model — DBH + volume from wood points.
 
 Implementation (this file):
-- DBH via RANSAC circle fit on a 1.3 m horizontal slice of wood points
-- Height = max Z of all points (or wood points if leaves were excluded)
+- DBH from a circle fitted to a 1.3 m horizontal slice of wood points: the
+  sampled circle that lies closest, then robust least squares from there
+- Height from the highest point that is not a stray (`measure_height`)
 - Stem volume by following the trunk upward disc by disc (`track_stem`) and
   integrating what is there. No constant fitted to any cohort.
 - Whole-tree volume still via the taper equation V = (π/4) × DBH² × H ×
@@ -127,7 +128,18 @@ MAX_FALSE_CIRCLE_RATE = 0.01
 #: radius hangs on a few millimetres of bulge, and a few points of bark or twig
 #: move the diameter by tens of centimetres. One scanner position sees close to
 #: half a stem. Chosen on synthetic stems: see docs/ml/DBH_SUPPORT.md.
-MIN_SEEN_ARC_DEG = 120.0
+MIN_SEEN_ARC_DEG = 100.0
+#: Seen means by this share of the points: the shortest arc that holds them is
+#: what counts. Measured end to end instead, a few loose returns from undergrowth
+#: turned 60 degrees of bark into 120.
+SEEN_SHARE = 0.9
+
+#: How far from round a stem may be, as (widest - narrowest) / mean diameter.
+#: The points cannot say: half an oval fits a circle of the wrong size to the
+#: millimetre. An assumption, not a measurement. Butt ends of spruce logs average
+#: 17% (doi:10.1007/s10342-020-01309-0) and breast height is rounder than the
+#: butt (doi:10.17221/13/2012-JFS).
+ASSUMED_OUT_OF_ROUND = 0.10
 
 #: Widest 95% margin on a reported diameter, either way. More than 5 cm off is
 #: what the table above already calls a bad fit.
@@ -321,6 +333,8 @@ def _circle_is_supported(
     branch are the same shape, so the circle counts only if one unbroken run of
     points goes further round it than a straight piece could. A gap longer than
     that ends the run, since it could hide the same straight piece.
+
+    Then enough of the stem must have been seen to size it: MIN_SEEN_ARC_DEG.
     """
     cx, cy, radius = circle
     dx, dy = xy[:, 0] - cx, xy[:, 1] - cy
@@ -336,13 +350,18 @@ def _circle_is_supported(
         2.0 * math.sqrt(radius * inlier_tolerance), radius - inlier_tolerance
     )
     angles = np.sort(np.arctan2(dy[on_circle], dx[on_circle]))
+    most = math.ceil(SEEN_SHARE * k)
+    twice_round = np.concatenate([angles, angles + 2.0 * math.pi])
+    seen = (twice_round[most - 1 : most - 1 + k] - angles).min()
+    if seen < math.radians(MIN_SEEN_ARC_DEG):
+        return False
     gaps = np.diff(angles, append=angles[0] + 2.0 * math.pi)
     breaks = np.flatnonzero(gaps > straight)
     if len(breaks) == 0:
         return True
     starts, ends = angles[(breaks + 1) % k], angles[np.roll(breaks, -1)]
     runs = (ends - starts) % (2.0 * math.pi)
-    return bool(runs.max() > straight and runs.sum() >= math.radians(MIN_SEEN_ARC_DEG))
+    return bool(runs.max() > straight)
 
 
 @dataclass(frozen=True)
@@ -354,7 +373,7 @@ class _StemCircle:
     radius: float
     #: Share of the slice within the tolerance of the circle.
     explained: float
-    #: Half-width of the 95% interval on the radius.
+    #: Half-width of the 95% interval on the radius, out-of-roundness included.
     margin: float
 
 
@@ -413,7 +432,9 @@ def _refit_on_own_scatter(
     Each point counts by how far off it is compared with the others (Tukey's
     biweight on the slice's own scatter), so a twig inside the tolerance but well
     off the bark stops pulling. The margin comes from the same weights and the
-    residuals themselves, with no noise level assumed.
+    residuals themselves, with no noise level assumed, and from how much a stem
+    ASSUMED_OUT_OF_ROUND would shift this fit: nothing when it is seen all round,
+    9% of the diameter when it is seen from one side.
     """
     cx, cy, radius = circle
     weights, jacobian, residual = np.empty(0), np.empty((0, 3)), np.empty(0)
@@ -449,8 +470,15 @@ def _refit_on_own_scatter(
     except np.linalg.LinAlgError:
         return None
     variance = float((inverse @ spread @ inverse)[2, 2]) * used / (used - 3)
-    margin = float(stdtrit(used - 3, 0.975)) * math.sqrt(max(variance, 0.0))
-    return float(cx), float(cy), float(radius), margin
+    scatter_margin = float(stdtrit(used - 3, 0.975)) * math.sqrt(max(variance, 0.0))
+    # An oval is a circle plus a wave of two periods. Worst way round, and to first
+    # order: half an ellipse that far out of round reads up to 15% past this.
+    seen = jacobian[weights > 0]
+    ux, uy = seen[:, 0], seen[:, 1]
+    per_point = np.linalg.pinv(seen)[2]
+    wave = math.hypot(float(per_point @ (ux**2 - uy**2)), float(per_point @ (2.0 * ux * uy)))
+    oval_margin = ASSUMED_OUT_OF_ROUND / 2.0 * radius * wave
+    return float(cx), float(cy), float(radius), math.hypot(scatter_margin, oval_margin)
 
 
 def _fit_stem_circle(

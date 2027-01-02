@@ -32,7 +32,7 @@ from pipeline.provenance import (
 if TYPE_CHECKING:
     from pipeline.allometric import CarbonResult
 
-PIPELINE_VERSION = "0.5.0"
+PIPELINE_VERSION = "0.5.1"
 
 #: What the input file holds. The caller has to say, and this is never guessed,
 #: because a wrong answer does not announce itself. The plot path takes the foot

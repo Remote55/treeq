@@ -184,6 +184,7 @@ class TestThinSupportIsNotAGoodFit:
 
     def test_points_that_leave_the_size_open_are_refused_for_that_alone(self, monkeypatch):
         """15 rough points over 130 degrees of an 80 cm stem: give or take 5.2 cm."""
+        monkeypatch.setattr(qsm, "ASSUMED_OUT_OF_ROUND", 0.0)
         rough = np.random.default_rng([1, 1]).normal(0, 0.015, (15, 2))
         arc = _at_breast_height(_arc(0.40, 15, degrees=130, seed=1) + rough)
         assert qsm.measure_dbh(arc)[1] == 0.0
@@ -212,6 +213,69 @@ class TestThinSupportIsNotAGoodFit:
             assert quality >= GATE
             errors.append(abs(dbh - 30.0))
         assert max(errors) < 1.0
+
+    def test_a_shoot_against_the_bark_does_not_pull_the_circle(self):
+        """Inside the 2 cm tolerance, so only its distance from the rest tells."""
+        errors = []
+        for seed in range(20):
+            shoot = _scatter(0.012, 20, np.random.default_rng(seed)) + np.array([0.175, 0.0])
+            slice_ = np.vstack([_arc(0.15, 100, seed=seed), shoot])
+            errors.append(abs(qsm.measure_dbh(_at_breast_height(slice_), seed=seed)[0] - 30.0))
+        assert np.median(errors) < 0.2
+
+    def test_the_search_starts_from_the_closest_circle_not_the_fullest(self):
+        """Half a stem and a twig. The fullest circle is 1.4 cm out at the median."""
+        errors = []
+        for seed in range(30):
+            twig = _strip(0.25, 0.02, 30, np.random.default_rng(seed)) - [0.0, 0.165]
+            circle = qsm._closest_circle(
+                np.vstack([_arc(0.15, 150, degrees=180, seed=seed), twig]),
+                n_iterations=500, inlier_tolerance=0.02, max_radius_m=0.6,
+                rng=np.random.default_rng(seed),
+            )  # fmt: skip
+            errors.append(200 * abs(circle[2] - 0.15))
+        assert np.median(errors) < 1.0
+
+    def test_two_planks_facing_each_other_are_not_a_stem(self):
+        for seed in range(10):
+            rng = np.random.default_rng(seed)
+            planks = [_strip(0.15, 0.02, 60, rng) + np.array([-0.075, y]) for y in (-0.16, 0.14)]
+            assert qsm.measure_dbh(_at_breast_height(np.vstack(planks)), seed=seed)[1] == 0.0
+
+    @pytest.mark.parametrize(("dbh", "degrees"), [(50, 60), (30, 80)])
+    def test_loose_points_do_not_lengthen_a_short_arc(self, dbh, degrees):
+        """30 returns from undergrowth, each within reach of the next, used to
+        turn 60 degrees of bark into 120: up to 19 cm out at full confidence."""
+        for seed in range(20):
+            rng = np.random.default_rng(seed)
+            angle = rng.uniform(0, 2 * math.pi, 30)
+            reach = dbh / 200 + rng.uniform(0, 0.3, 30)
+            loose = np.column_stack([reach * np.cos(angle), reach * np.sin(angle)])
+            arc = _arc(dbh / 200, 150, degrees=degrees, seed=seed)
+            slice_ = _at_breast_height(np.vstack([arc, loose]))
+            assert qsm.measure_dbh(slice_, seed=seed)[1] == 0.0
+
+    @pytest.mark.parametrize("dbh", [20, 40, 60])
+    def test_the_margin_covers_a_stem_that_is_not_round(self, dbh):
+        """10% wider one way than the other, from any side. Half of it fits a
+        circle perfectly, 4 cm out at 40 cm, and the margin said 0.5."""
+        angle = np.linspace(0, 2 * math.pi, 3600, endpoint=False)
+        outline = np.column_stack([1.05 * np.cos(angle), 0.95 * np.sin(angle)]) * dbh / 200
+        for seed in range(24):
+            rng = np.random.default_rng(seed)
+            facing = outline @ [math.cos(seed * math.pi / 12), math.sin(seed * math.pi / 12)]
+            half = outline[facing > 0][rng.integers(0, int((facing > 0).sum()), 200)]
+            circle, _ = qsm._fit_stem_circle(half + rng.normal(0, 0.003, (200, 2)), seed=seed)
+            # The margin is first order, and short by up to 15% for that.
+            assert abs(200 * circle.radius - dbh) <= 1.15 * 200 * circle.margin
+
+    @pytest.mark.parametrize(
+        ("dbh", "degrees", "kept"), [(45, 180, True), (90, 180, False), (90, 360, True)]
+    )
+    def test_a_wide_stem_has_to_be_seen_from_more_than_one_side(self, dbh, degrees, kept):
+        """9% of 90 cm is more than the 5 cm a reported diameter may be out."""
+        stem = _at_breast_height(_arc(dbh / 200, 400, degrees=degrees))
+        assert (qsm.measure_dbh(stem)[1] >= GATE) == kept
 
     def test_map_coordinates_do_not_change_the_diameter(self):
         stem = _arc(0.17, 60, degrees=200, seed=4)

@@ -192,6 +192,15 @@ def test_a_tall_tree_is_allowed_a_wider_crown(height, tops):
     assert len(tree_segmentation._find_tops(nodes, 3.0)) == tops
 
 
+def test_the_tallest_trees_still_get_a_wider_crown():
+    """Two rises 8 m apart at 85 m: one crown. At 35 m they are two trees."""
+    x, y = (axis.ravel() for axis in np.meshgrid(np.arange(0, 24, 0.5), np.arange(0, 24, 0.5)))
+    away = np.minimum(np.hypot(x - 8, y - 12), np.hypot(x - 16, y - 12) + 0.1)
+    for height, tops in ((85.0, 1), (35.0, 2)):
+        nodes = np.column_stack([x, y, height - 0.3 * away])
+        assert len(tree_segmentation._find_tops(nodes, 3.0)) == tops
+
+
 def test_a_flat_layer_far_above_any_tree_is_searched_in_bounded_time(monkeypatch):
     """Zero-height errors and cloud returns make such layers. Each of their points
     was compared with everything inside a tenth of its height."""

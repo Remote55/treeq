@@ -181,16 +181,36 @@ class TestCrownsAreNotGround:
         assert is_ground[: len(ground)][elsewhere].all()
         assert not is_ground[len(ground) :].any()
 
+    @pytest.mark.parametrize("depth", [3.0, 8.0, 15.0])
+    @pytest.mark.parametrize("slope", [0.0, 0.36, 0.58, 0.84])
+    def test_echoes_under_a_hillside_do_not_clear_it(self, slope, depth) -> None:
+        """Ground further downhill is level with them, and it used to vouch for
+        them: 8 m under a 30 degree slope, 8% of the cells lost their ground."""
+        rng = np.random.default_rng(3)
+        xy = rng.uniform(0, 40, (8_000, 2))
+        ground = np.column_stack([xy, slope * xy[:, 0] + rng.normal(0, 0.03, 8_000)])
+        echoes = np.array([[20.5, 20.5, 0.0], [20.6, 20.4, -0.1]])
+        echoes[:, 2] += slope * 20.5 - depth
+
+        is_ground = classify_ground_array(np.vstack([ground, echoes]))
+
+        cells = np.floor(ground[:, :2]).astype(int) @ [100, 1]
+        assert len(np.setdiff1d(cells, cells[is_ground[:-2]])) <= 2
+        assert not is_ground[-2:].any()
+
     def test_a_shallow_echo_still_clears_the_cells_beside_it_and_no_more(self) -> None:
-        """Known limit: 3 m down could be a hollow, so distant ground vouches for it."""
-        x, y = np.meshgrid(np.arange(30) + 0.5, np.arange(30) + 0.5)
-        ground = np.column_stack([x.ravel(), y.ravel(), np.zeros(900)])
-        echo = np.array([[15.5, 15.5, -3.0], [15.6, 15.5, -3.0]])
+        """Known limit: 2 m down could be a hollow with steep sides."""
+        rng = np.random.default_rng(3)
+        xy = rng.uniform(0, 40, (8_000, 2))
+        ground = np.column_stack([xy, rng.normal(0, 0.03, 8_000)])
+        echoes = np.array([[20.5, 20.5, -2.0], [20.6, 20.4, -2.1]])
 
-        is_ground = classify_ground_array(np.vstack([ground, echo]))[:900]
+        is_ground = classify_ground_array(np.vstack([ground, echoes]))[:-2]
 
-        lost = np.hypot(*(ground[~is_ground, :2] - 15.5).T)
-        assert 0 < len(lost) < 25 and lost.max() < 3.0
+        cells = np.floor(ground[:, :2]).astype(int) @ [100, 1]
+        lost = np.setdiff1d(cells, cells[is_ground])
+        assert 1 < len(lost) < 15
+        assert np.hypot(lost // 100 - 20, lost % 100 - 20).max() < 3.0
 
     def test_ground_seen_through_gaps_in_a_closed_canopy_is_ground(self) -> None:
         """One return here and there, 12 m below everything around it: near by it
@@ -204,8 +224,66 @@ class TestCrownsAreNotGround:
 
         is_ground = classify_ground_array(np.vstack([ground, canopy]))
 
-        assert is_ground[: len(ground)].all()
+        # Not every one: now and then a crown is as smooth underneath as ground.
+        assert is_ground[: len(ground)].sum() >= 60
         assert not is_ground[len(ground) :].any()
+
+    @pytest.mark.parametrize("slope", [0.0, 0.25, 0.4, 0.7])
+    def test_sparse_ground_under_a_canopy_is_ground_on_a_hillside_too(self, slope) -> None:
+        """Six returns in 100 m2. Asking them to be level lost most of them."""
+        kept, total, crowns = 0, 0, 0
+        for seed in range(5):
+            rng = np.random.default_rng(seed)
+            xy, over = rng.uniform(0, 40, (96, 2)), rng.uniform(0, 40, (16_000, 2))
+            ground = np.column_stack([xy, slope * xy[:, 0]])
+            canopy = np.column_stack([over, slope * over[:, 0] + rng.uniform(10, 22, 16_000)])
+            is_ground = classify_ground_array(np.vstack([ground, canopy]))
+            kept, total = kept + is_ground[:96].sum(), total + 96
+            crowns += is_ground[96:].sum()
+        assert kept / total > 0.93
+        assert crowns / total < 0.5
+
+    def test_four_crown_cells_are_not_yet_a_surface_over_it(self) -> None:
+        """A small gap in the canopy: a cell of ground with four more beside it.
+        The other four are crown, and a plane fits any four points well enough."""
+        rng = np.random.default_rng(1)
+        gap = np.array([[0.5, 0.5], [1.5, 0.5], [-0.5, 0.5], [0.5, 1.5], [0.5, -0.5]])
+        places = [(x, y) for x in (6, 12, 18) for y in (6, 12, 18)]
+        ground = np.array([[x + dx, y + dy, 0.0] for x, y in places for dx, dy in gap])
+        crown = np.column_stack([rng.uniform(0, 25, (6_000, 2)), rng.uniform(10, 20, 6_000)])
+
+        is_ground = classify_ground_array(np.vstack([ground, crown]))
+
+        assert is_ground[: len(ground)].sum() >= 42
+
+    def test_a_cell_vouches_with_the_returns_it_holds_and_not_as_one(self) -> None:
+        """Two returns in each of three cells 5 m apart: six, and a surface."""
+        places = np.array([[2.5, 2.5], [7.5, 2.5], [5.5, 6.5]])
+        ground = np.column_stack([np.repeat(places, 2, axis=0), np.zeros(6)])
+        ground[1::2, 0] += 0.2
+        rng = np.random.default_rng(0)
+        crown = np.column_stack([rng.uniform(0, 10, (1_000, 2)), rng.uniform(10, 20, 1_000)])
+
+        is_ground = classify_ground_array(np.vstack([ground, crown]))
+
+        assert is_ground[:6].all() and not is_ground[6:].any()
+        assert not classify_ground_array(np.vstack([ground[1:], crown]))[:5].any()
+
+    @pytest.mark.parametrize("level", [True, False])
+    def test_a_hundred_echoes_a_hectare_do_not_vouch_for_each_other(self, level) -> None:
+        """Six of them often lie within 10 m and on one plane. What gives each
+        one away is the smooth ground right over it."""
+        rng = np.random.default_rng(5)
+        ground = _flat_plot(60.0, n=28_800)
+        depth = rng.normal(6.0, 0.2, 72) if level else rng.uniform(3.0, 15.0, 72)
+        echoes = np.column_stack([rng.uniform(0, 60, (72, 2)), -depth])
+
+        is_ground = classify_ground_array(np.vstack([ground, echoes]))[:28_800]
+
+        cells = np.floor(ground[:, :2]).astype(int) @ [100, 1]
+        lost = np.setdiff1d(cells, cells[is_ground])
+        # The echoes' own cells, and hardly any more.
+        assert len(lost) <= 90
 
     def test_a_hollow_with_enough_returns_is_ground(self) -> None:
         ground = _flat_plot(30.0, n=6_000)

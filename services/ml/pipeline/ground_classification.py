@@ -45,10 +45,47 @@ GROUND_STEP_M = 0.5
 #: own noise by default.
 MIN_GROUND_RETURNS = 6
 #: Under a closed canopy real ground shows through in ones and twos as well. What
-#: tells it from an echo is that other low returns, as far as this, lie level
-#: with it to within this slope. Chosen on development plots.
+#: tells it from an echo is that other low returns, as far as this, lie on one
+#: plane with it, give or take this slope. Chosen on development plots.
 GROUND_AGREES_WITHIN_M = 10.0
 GROUND_AGREES_SLOPE = 0.3
+#: The planes tried: level, and this steep towards each of eight directions, so
+#: that with the slope above they cover hillsides up to MAX_GROUND_SLOPE or so.
+GROUND_TILT = 0.5
+GROUND_TILTS = np.array(
+    [(0.0, 0.0)]
+    + [(GROUND_TILT * np.cos(a), GROUND_TILT * np.sin(a)) for a in np.arange(8) * np.pi / 4]
+)
+#: And that no ground lies over it. Ground is smooth and the underside of a crown
+#: is not: in the development plots a cell's neighbours, leaving out the worst
+#: one, keep this close to a plane for 94% or more of ground cells (4% in the
+#: roughest collection) and for 2% or fewer of crown cells.
+SMOOTH_GROUND_M = 0.15
+
+
+def _under_smooth_ground(offsets: np.ndarray, distance: np.ndarray) -> np.ndarray:
+    """Which candidates have a smooth surface over them, and so are echoes.
+
+    `offsets` are the nearest candidates as seen from each one (K, 8, 3) and
+    `distance` how far away they are. Only those too high to be one surface with
+    it count; one of them may be a stray itself.
+    """
+    design = np.concatenate([offsets[:, :, :2], np.ones((*offsets.shape[:2], 1))], axis=2)
+    height = offsets[:, :, 2]
+    over = (height > MAX_GROUND_SLOPE * distance + GROUND_STEP_M).astype(float)
+    for stray_allowed in (True, False):
+        normal = np.einsum("nki,nk,nkj->nij", design, over, design)
+        # Keeps a lined-up few solvable without moving anyone else's plane.
+        normal += np.diag([1e-3, 1e-3, 1e-6])
+        right = np.einsum("nki,nk,nk->ni", design, over, height)
+        plane = np.linalg.solve(normal, right[:, :, None])[:, :, 0]
+        off = np.abs(np.einsum("nki,ni->nk", design, plane) - height) * over
+        if stray_allowed:
+            worst = off.argmax(axis=1)
+            rough = np.flatnonzero(off.max(axis=1) > SMOOTH_GROUND_M)
+            over[rough, worst[rough]] = 0.0
+    # Three points always fit a plane and four nearly do.
+    return (over.sum(axis=1) >= 5) & (off.max(axis=1) <= SMOOTH_GROUND_M)
 
 
 def _is_backed_up(
@@ -67,17 +104,21 @@ def _is_backed_up(
         returns += (lowest[near[:, k]] <= ceiling).sum(axis=1)
     backed = returns >= MIN_GROUND_RETURNS
 
+    unsure = np.flatnonzero(~backed)
+    offsets = cells[near[unsure]] - cells[unsure, None, :]
+    unsure = unsure[~_under_smooth_ground(offsets, distance[unsure])]
     tree = cKDTree(cells[:, :2])
-    for alone in np.array_split(np.flatnonzero(~backed), max(1, int((~backed).sum()) // 1000)):
-        around = tree.query_ball_point(cells[alone, :2], GROUND_AGREES_WITHIN_M)
+    for some in np.array_split(unsure, max(1, len(unsure) // 1000)):
+        around = tree.query_ball_point(cells[some, :2], GROUND_AGREES_WITHIN_M)
         size = np.array([len(cell) for cell in around], dtype=np.int64)
         if not size.sum():
             continue
-        me, other = np.repeat(alone, size), np.concatenate(around).astype(np.int64)
-        apart = np.hypot(*(cells[me, :2] - cells[other, :2]).T)
-        level = np.abs(cells[me, 2] - cells[other, 2]) <= GROUND_AGREES_SLOPE * apart + GROUND_STEP_M
-        agree = np.bincount(np.repeat(np.arange(len(alone)), size), level * own[other], len(alone))
-        backed[alone] = agree >= MIN_GROUND_RETURNS
+        me, other = np.repeat(np.arange(len(some)), size), np.concatenate(around).astype(np.int64)
+        offset = cells[other] - cells[some[me]]
+        reach = GROUND_AGREES_SLOPE * np.hypot(offset[:, 0], offset[:, 1]) + GROUND_STEP_M
+        for tilt in GROUND_TILTS:
+            agrees = np.abs(offset[:, 2] - offset[:, :2] @ tilt) <= reach
+            backed[some] |= np.bincount(me, agrees * own[other], len(some)) >= MIN_GROUND_RETURNS
     return backed
 
 
