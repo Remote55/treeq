@@ -65,7 +65,7 @@ describe('ProvenancePanel', () => {
     expect(markup).toContain(manifestJson.artifacts.input.sha256);
     expect(markup).toContain(manifestJson.artifacts.result.sha256);
     expect(markup).toContain(manifestJson.artifacts.segmented.sha256);
-    expect(markup).toContain('0.4.0');
+    expect(markup).toContain(manifestJson.pipeline.version);
     expect(markup).toContain('tlsep');
   });
 

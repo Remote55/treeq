@@ -52,6 +52,21 @@ function sha256(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
+/** The published demo excludes no tree, so the refusals need two of their own. */
+function excludeTwoTrees(result: Record<string, unknown>): void {
+  const ids = (result.trees as Array<{ tree_id: number }>).map((tree) => tree.tree_id);
+  const next = Math.max(...ids) + 1;
+  Object.assign(result.summary as object, {
+    detected_trees: ids.length + 2,
+    measured_trees: ids.length,
+    excluded_trees: 2,
+  });
+  (result.diagnostics as Record<string, unknown>).excluded_segments = [
+    { tree_id: next, stage: 'qsm', reason_code: 'QSM_INVALID' },
+    { tree_id: next + 1, stage: 'qsm', reason_code: 'QSM_INVALID' },
+  ];
+}
+
 async function withResultMutation(
   mutate: (result: Record<string, unknown>) => void,
 ): Promise<{ files: ReadonlyMap<string, Uint8Array>; manifestSha256: string }> {
@@ -60,6 +75,7 @@ async function withResultMutation(
   if (!resultBytes || !manifestBytes) throw new Error('Missing frozen test fixture');
 
   const result = JSON.parse(new TextDecoder().decode(resultBytes)) as Record<string, unknown>;
+  excludeTwoTrees(result);
   mutate(result);
   const nextResultBytes = jsonBytes(result);
 
@@ -123,14 +139,20 @@ describe('loadFrozenDemo', () => {
     );
 
     expect(bundle.result.summary).toMatchObject({
-      detected_trees: 5,
+      detected_trees: 3,
       measured_trees: 3,
-      excluded_trees: 2,
+      excluded_trees: 0,
     });
-    expect(bundle.result.diagnostics?.excluded_segments).toEqual([
-      { tree_id: 1, stage: 'qsm', reason_code: 'QSM_INVALID' },
-      { tree_id: 4, stage: 'qsm', reason_code: 'QSM_INVALID' },
-    ]);
+    expect(bundle.result.diagnostics?.excluded_segments).toEqual([]);
+  });
+
+  it('accepts the result every refusal below starts from', async () => {
+    const fixture = await withResultMutation(() => undefined);
+
+    const bundle = await loadFrozenDemo(fakeFetcher(fixture.files), fixture.manifestSha256);
+
+    expect(bundle.result.summary.excluded_trees).toBe(2);
+    expect(bundle.result.diagnostics?.excluded_segments).toHaveLength(2);
   });
 
   it('keeps optional counts and diagnostics absent for a verified legacy bundle', async () => {

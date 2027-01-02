@@ -8,7 +8,7 @@ export interface JudgeDemoEvidenceIdentity {
 }
 
 export const JUDGE_DEMO_EVIDENCE: JudgeDemoEvidenceIdentity = {
-  manifestSha256: 'ffa6c0b88176d50b55c1ea732a43cd81b8dcf8dc1f6a4d087f2a349067bed1a3',
+  manifestSha256: '2dc3c653e4219ede652ace6a4bf4bc4c5b99b5943c666ce9a93cd15b0bc76474',
   manifestPath: '/demo/manifest.json',
   inputPath: '/demo/input.ply',
   segmentedPath: '/demo/segmented.ply',
