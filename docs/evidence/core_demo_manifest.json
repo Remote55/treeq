@@ -157,6 +157,18 @@
         "This evaluation does not validate species classification, allometric carbon, carbon credits, or deployment.",
         "This result does not automatically change the production default."
       ]
+    },
+    "upload_path": {
+      "result_path": "docs/evidence/upload_path/result.json",
+      "result_sha256": "2aa2fd83627e35dbea022cf8c38744290de42e121a87069d092d8e6da873cdb7",
+      "demol_65_files": 65,
+      "demol_65_trees_reported": 61,
+      "demol_65_dbh_mae_cm": 1.00102,
+      "demol_65_dbh_worst_abs_cm": 2.474228,
+      "cameroon_61_files": 61,
+      "cameroon_61_trees_reported": 27,
+      "cameroon_61_dbh_mae_cm": 1.465556,
+      "cameroon_61_dbh_worst_abs_cm": 8.87
     }
   },
   "capabilities": [

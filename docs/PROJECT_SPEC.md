@@ -13,6 +13,7 @@
 - Baseline: `tlsep` — **Implemented**.
 - PointNet++: **Experimental**, not promoted; reviewed evidence never changes the default automatically.
 - Wan 2021 held-out: Wood IoU `0.418`, Leaf IoU `0.808`, Mean IoU `0.613`, accuracy `0.831`. The held-out loader was also used for best-epoch selection.
+- What an uploaded single-tree file returns, at 200,000 points: DBH MAE `1.00102 cm` over `61` of `65` Belgian trees and DBH MAE `1.465556 cm` over `27` of `61` tropical ones; the rest get no diameter. The two lines below measure the same trees on 20,000 points.
 - Demol isolated-tree validation (65 trees): DBH MAE `0.970622 cm` over the `61` trees the shipped gate passes; ungated DBH MAE `1.261823 cm` and Volume MAPE `12.709844%` over all `65`. This is not an eight-stage or carbon validation.
 - Cameroon destructive tropical validation (61 trees, 60 measurable): DBH MAE `1.256633 cm` over the `27` trees the shipped gate passes, `33` refused; ungated DBH MAE `12.422155 cm` over all `60` measurable trees when forced to answer. This cohort mean is not an upper bound on individual-tree error.
 - Cameroon field-geometry allometric AGB, scored against harvested mass: Chave 2014 median APE `13.999223%` against T-VER `20.850468%`. The Chave median paired APE difference (cloud geometry minus field geometry) is `11.625593` percentage points, not a causal error decomposition. These clouds arrive leaf-stripped and are single trees, so this validates neither stage 5 nor stages 1-4, and Cameroon is not Thailand.
@@ -238,7 +239,8 @@ CO₂eq   = Carbon × 44/12
 | **Wan 2021 same-environment + synthetic augment** | Wood **0.418** / Leaf **0.808** / Mean **0.613** / accuracy **0.831** |
 
 - Wan held-out loader ถูกใช้เลือก best epoch ด้วย และ checkpoint/tree-ID provenance ยังไม่ครบ จึงไม่ใช่ independent final test
-- **Demol geometry validation:** isolated-tree 65 ต้น, DBH MAE **1.261823 cm** (**0.970622 cm** บน 61 ต้นที่ระบบยอมตอบ), Height MAE **0.543323 m**,
+- ไฟล์ต้นเดี่ยวที่ผู้ใช้อัปโหลด (200,000 จุด): DBH MAE `1.00102 cm` บน 61 จาก 65 ต้นของเบลเยียม และ `1.465556 cm` บน 27 จาก 61 ต้นของแคเมอรูน ที่เหลือไม่ได้ค่า
+- **Demol geometry validation (20,000 จุดต่อต้น):** isolated-tree 65 ต้น, DBH MAE **1.261823 cm** (**0.970622 cm** บน 61 ต้นที่ระบบยอมตอบ), Height MAE **0.543323 m**,
   Volume MAPE **12.709844%**; ไม่ได้ validate ขั้น 1–4, species, allometric หรือ carbon
 - ห้ามรวม `0.613` เป็น “Wood/Leaf IoU” ที่ทำให้เข้าใจว่า Wood IoU เท่ากัน และห้ามปัด DBH เพื่อ marketing โดยไม่วางค่าจริงไว้ใกล้กัน
 

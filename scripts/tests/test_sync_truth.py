@@ -16,6 +16,7 @@ from scripts.sync_truth import (
     FIGURE_PROSE_DOCS,
     PLOT_RESULT_PATH,
     PROMOTION_POLICY,
+    UPLOAD_RESULT_PATH,
     load_manifest,
     missing_evidence_paths,
     plot_figures,
@@ -24,6 +25,7 @@ from scripts.sync_truth import (
     render_typescript,
     replace_truth_block,
     stale_figures_in_text,
+    upload_figures,
 )
 
 #: A plausible derived block. The values are not the real ones -- what these
@@ -179,9 +181,22 @@ PLOT_METRICS: dict[str, object] = {
     "reported": {"trees_given_a_diameter": 4},
 }
 
+UPLOAD_METRICS: dict[str, object] = {
+    cohort: {
+        "single_tree": {
+            "files": files,
+            "reported_as_one_tree": files - 4,
+            "dbh_mae_cm": error,
+            "dbh_worst_abs_cm": 3 * error,
+        }
+    }
+    for cohort, files, error in (("demol_65", 65, 1.25), ("cameroon_61", 61, 1.75))
+}
+
 
 def _manifest(tmp_path: Path) -> Path:
     plot_sha = _write_artefact(tmp_path, PLOT_RESULT_PATH, PLOT_METRICS)
+    upload_sha = _write_artefact(tmp_path, UPLOAD_RESULT_PATH, UPLOAD_METRICS)
     path = tmp_path / "manifest.json"
     path.write_text(
         json.dumps(
@@ -217,6 +232,11 @@ def _manifest(tmp_path: Path) -> Path:
                         "result_path": PLOT_RESULT_PATH,
                         "result_sha256": plot_sha,
                         **plot_figures(PLOT_METRICS),
+                    },
+                    "upload_path": {
+                        "result_path": UPLOAD_RESULT_PATH,
+                        "result_sha256": upload_sha,
+                        **upload_figures(UPLOAD_METRICS),
                     },
                 },
                 "capabilities": [
@@ -489,10 +509,10 @@ class TestThePublishedPlotFiguresHaveASource:
         TestThePublishedCameroonFiguresHaveASource._with_artefacts
     )
 
-    def _edited(self, tmp_path: Path, **changes: object) -> Path:
+    def _edited(self, tmp_path: Path, block: str, **changes: object) -> Path:
         path = self._load(tmp_path)
         data = json.loads(path.read_text(encoding="utf-8"))
-        data["validation"]["plot_for_instance"].update(changes)
+        data["validation"][block].update(changes)
         path.write_text(json.dumps(data), encoding="utf-8")
         return path
 
@@ -500,18 +520,23 @@ class TestThePublishedPlotFiguresHaveASource:
         """By tree, the large collection would pull this to 0.84."""
         assert plot_figures(PLOT_METRICS)["mean_f1_over_collections"] == 0.55
 
-    def test_a_manifest_without_the_plots_is_refused(self, tmp_path: Path):
+    @pytest.mark.parametrize("block", ["plot_for_instance", "upload_path"])
+    def test_a_manifest_without_the_block_is_refused(self, tmp_path: Path, block: str):
         path = self._load(tmp_path)
         data = json.loads(path.read_text(encoding="utf-8"))
-        del data["validation"]["plot_for_instance"]
+        del data["validation"][block]
         path.write_text(json.dumps(data), encoding="utf-8")
 
         with pytest.raises(ValueError, match="validation missing required keys"):
             load_manifest(path, repo_root=tmp_path)
 
-    @pytest.mark.parametrize("field", sorted(plot_figures(PLOT_METRICS)))
-    def test_every_published_figure_is_compared(self, tmp_path: Path, field: str):
-        path = self._edited(tmp_path, **{field: "tampered"})
+    @pytest.mark.parametrize(
+        ("block", "field"),
+        [("plot_for_instance", field) for field in sorted(plot_figures(PLOT_METRICS))]
+        + [("upload_path", field) for field in sorted(upload_figures(UPLOAD_METRICS))],
+    )
+    def test_every_published_figure_is_compared(self, tmp_path: Path, block: str, field: str):
+        path = self._edited(tmp_path, block, **{field: "tampered"})
 
         with pytest.raises(ValueError, match=rf"disagrees.*{field}"):
             load_manifest(path, repo_root=tmp_path)
@@ -1164,10 +1189,14 @@ def test_hand_written_tree_errors_match_the_cohorts():
     )["validation"]
     demol, cameroon = validation["demol_65"], validation["cameroon_61"]
     readme = Path("README.md").read_text(encoding="utf-8")
+    upload = validation["upload_path"]
+    received = [
+        (upload[f"{cohort}_trees_reported"], upload[f"{cohort}_dbh_mae_cm"])
+        for cohort in ("demol_65", "cameroon_61")
+    ]
     rows = (
-        (demol["gate_passed_trees"], demol["dbh_gate_applied_mae_cm"]),
+        *received,
         (demol["trees"], demol["dbh_mae_cm"]),
-        (cameroon["gate_passed_trees"], cameroon["dbh_gate_applied_mae_cm"]),
         (cameroon["trees_measured"], cameroon["dbh_mae_cm"]),
     )
 
@@ -1182,5 +1211,5 @@ def test_hand_written_tree_errors_match_the_cohorts():
         assert f"{figure:.1f}%" in readme, figure
     assert f"| {validation['plot_for_instance']['trees_given_a_diameter']} |" in readme
     claude = Path("CLAUDE.md").read_text(encoding="utf-8")
-    for error in (demol["dbh_gate_applied_mae_cm"], cameroon["dbh_gate_applied_mae_cm"]):
+    for _, error in received:
         assert f"{error:.2f} " in claude, error

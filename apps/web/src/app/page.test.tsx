@@ -99,14 +99,17 @@ describe('Landing evidence contract', () => {
   // 33 of the 60 measurable trees in the cohort that does apply.
   describe('the tropical cohort is not hidden behind the temperate one', () => {
     const cameroon = CORE_DEMO_EVIDENCE.validation.cameroon61;
+    const upload = CORE_DEMO_EVIDENCE.validation.uploadPath;
 
     it('states the tropical diameter error beside the temperate one', () => {
       const markup = renderToStaticMarkup(<HomePage />);
 
-      expect(markup).toContain(cameroon.dbhGateAppliedMaeCm.toFixed(2));
+      // Measured the way an upload is, not by the cohort scripts, which use a
+      // tenth of the points and read 0.2 cm better on the tropical trees.
+      expect(markup).toContain(`${upload.cameroonDbhMaeCm.toFixed(2)} ซม.`);
       const temperate = CORE_DEMO_EVIDENCE.validation.demol65;
-      expect(markup).toContain(temperate.dbhGateAppliedMaeCm.toFixed(2));
-      expect(markup).toContain(`${temperate.gatePassedTrees} ต้นที่ผ่านเกณฑ์`);
+      expect(markup).toContain(`${upload.demolDbhMaeCm.toFixed(2)} ซม.`);
+      expect(markup).toContain(`${upload.demolTreesReported} ต้นที่ผ่านเกณฑ์`);
       // Both, as for the tropical cohort: the trees it answers for, and all of them.
       expect(markup).toContain(temperate.dbhMaeCm.toFixed(2));
     });
@@ -115,9 +118,10 @@ describe('Landing evidence contract', () => {
       const markup = renderToStaticMarkup(<HomePage />);
 
       // Without both counts the headline is an average over an unnamed
-      // subset, and 27 of 60 reads as 60 of 60.
-      expect(markup).toContain(String(cameroon.gatePassedTrees));
-      expect(markup).toContain(String(cameroon.gateRefusedTrees));
+      // subset, and 27 of 61 reads as 61 of 61.
+      const refused = upload.cameroonFiles - upload.cameroonTreesReported;
+      expect(markup).toContain(`${upload.cameroonTreesReported} ต้นที่ผ่านเกณฑ์`);
+      expect(markup).toContain(`${refused} จาก ${upload.cameroonFiles}`);
     });
 
     it('names the cohort as tropical and destructively harvested', () => {
@@ -131,7 +135,7 @@ describe('Landing evidence contract', () => {
 
       // The ungated mean error is cohort-specific, not an upper error bound.
       expect(markup).not.toContain(
-        `${cameroon.dbhGateAppliedMaeCm.toFixed(2)} ซม. จากต้นไม้ ${cameroon.treesMeasured}`,
+        `${upload.cameroonDbhMaeCm.toFixed(2)} ซม. จากต้นไม้ ${cameroon.treesMeasured}`,
       );
     });
 
@@ -139,7 +143,7 @@ describe('Landing evidence contract', () => {
       const markup = renderToStaticMarkup(<HomePage />);
 
       expect(markup).toContain(`ทั้งหมด ${cameroon.trees} ต้น`);
-      expect(markup).toContain(`วัดได้ ${cameroon.treesMeasured} ต้น`);
+      expect(markup).toContain(`${cameroon.treesMeasured} ต้นที่วัดได้`);
       expect(markup).toContain('ไม่ใช่ขอบบนของความผิดพลาด');
       expect(markup).not.toContain('ส่วนใหญ่เป็นต้นใหญ่ที่มีพูพอน');
       expect(markup).not.toContain('ขอบบนของขั้นวัดขนาด');

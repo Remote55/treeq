@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import re
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -146,6 +147,24 @@ def plot_figures(metrics: dict[str, Any]) -> dict[str, Any]:
         "trees_given_a_diameter": metrics["reported"]["trees_given_a_diameter"],
     }
 
+
+UPLOAD_RESULT_PATH = "docs/evidence/upload_path/result.json"
+
+
+def upload_figures(metrics: dict[str, Any]) -> dict[str, Any]:
+    """What a user gets back for a file that holds one tree, cohort by cohort."""
+    figures: dict[str, Any] = {}
+    for cohort in ("demol_65", "cameroon_61"):
+        single = metrics[cohort]["single_tree"]
+        figures |= {
+            f"{cohort}_files": single["files"],
+            f"{cohort}_trees_reported": single["reported_as_one_tree"],
+            f"{cohort}_dbh_mae_cm": single["dbh_mae_cm"],
+            f"{cohort}_dbh_worst_abs_cm": single["dbh_worst_abs_cm"],
+        }
+    return figures
+
+
 #: Documents that quote accuracy figures in hand-written prose.
 #:
 #: The TREEQ_TRUTH block is regenerated from the manifest, so the numbers inside
@@ -194,6 +213,8 @@ def published_figure_values(manifest: dict[str, Any]) -> frozenset[float]:
         float(demol["dbh_gate_applied_mae_cm"]),
         float(demol["height_mae_m"]),
         float(demol["volume_mape_pct"]),
+        float(manifest["validation"]["upload_path"]["demol_65_dbh_mae_cm"]),
+        float(manifest["validation"]["upload_path"]["cameroon_61_dbh_mae_cm"]),
     }
     independent = manifest["validation"].get("pointnet_independent")
     if independent is not None:
@@ -395,35 +416,40 @@ def validate_cameroon(block: Any, *, repo_root: str | Path | None) -> None:
         )
 
 
-def validate_plots(block: Any, *, repo_root: str | Path | None) -> None:
-    """Check the published plot figures against the scored exam result."""
-    label = "validation.plot_for_instance"
+def validate_scored(
+    block: Any,
+    *,
+    name: str,
+    result_path: str,
+    figures: Callable[[dict[str, Any]], dict[str, Any]],
+    repo_root: str | Path | None,
+) -> None:
+    """Check a block whose figures are all computed from its scored result."""
+    label = f"validation.{name}"
     if not isinstance(block, dict):
         raise ValueError(f"{label} must be an object")
     _require_keys(block, {"result_path", "result_sha256"}, label)
-    if block["result_path"] != PLOT_RESULT_PATH:
-        raise ValueError(f"{label} result_path must be {PLOT_RESULT_PATH}")
+    if block["result_path"] != result_path:
+        raise ValueError(f"{label} result_path must be {result_path}")
     _require_sha256(block["result_sha256"], f"{label} result_sha256")
 
     if repo_root is None:
         return
 
-    result_file = Path(repo_root) / PLOT_RESULT_PATH
+    result_file = Path(repo_root) / result_path
     if not result_file.is_file():
-        raise ValueError(
-            f"{PLOT_RESULT_PATH} is missing; the published figures have no source"
-        )
+        raise ValueError(f"{result_path} is missing; the published figures have no source")
     raw = result_file.read_bytes()
     digest = hashlib.sha256(raw).hexdigest()
     if digest != block["result_sha256"]:
         raise ValueError(
-            f"{PLOT_RESULT_PATH} has changed since it was reviewed "
+            f"{result_path} has changed since it was reviewed "
             f"(recorded {block['result_sha256']}, found {digest})"
         )
 
-    expected = plot_figures(json.loads(raw.decode("utf-8"))["metrics"])
+    expected = figures(json.loads(raw.decode("utf-8"))["metrics"])
     disagreeing = sorted(
-        name for name, value in expected.items() if block.get(name) != value
+        field for field, value in expected.items() if block.get(field) != value
     )
     if disagreeing:
         raise ValueError(f"{label} disagrees with the derived result for {disagreeing}")
@@ -489,7 +515,7 @@ def load_manifest(
     # the temperate ones.
     _require_keys(
         validation,
-        {"wan_held_out", "demol_65", "cameroon_61", "plot_for_instance"},
+        {"wan_held_out", "demol_65", "cameroon_61", "plot_for_instance", "upload_path"},
         "validation",
     )
     wan = validation["wan_held_out"]
@@ -498,7 +524,17 @@ def load_manifest(
             raise ValueError(f"Wan held-out {name} must equal {expected}")
     validate_demol(validation["demol_65"], repo_root=repo_root)
     validate_cameroon(validation["cameroon_61"], repo_root=repo_root)
-    validate_plots(validation["plot_for_instance"], repo_root=repo_root)
+    for name, result_path, figures in (
+        ("plot_for_instance", PLOT_RESULT_PATH, plot_figures),
+        ("upload_path", UPLOAD_RESULT_PATH, upload_figures),
+    ):
+        validate_scored(
+            validation[name],
+            name=name,
+            result_path=result_path,
+            figures=figures,
+            repo_root=repo_root,
+        )
     independent = validation.get("pointnet_independent")
     if independent is not None:
         if repo_root is None:
@@ -607,6 +643,7 @@ def render_typescript(manifest: dict[str, Any]) -> str:
     wan = manifest["validation"]["wan_held_out"]
     demol = manifest["validation"]["demol_65"]
     cameroon = manifest["validation"]["cameroon_61"]
+    upload = manifest["validation"]["upload_path"]
     core = manifest["core_demo"]
     candidate = manifest["candidate"]
     independent = manifest["validation"].get("pointnet_independent")
@@ -640,12 +677,21 @@ def render_typescript(manifest: dict[str, Any]) -> str:
             f"      gatePassedTrees: {demol['gate_passed_trees']},",
             f"      volumeMapePct: {demol['volume_mape_pct']},",
             "    },",
+            # What comes back for an uploaded single-tree file. demol65 and
+            # cameroon61 measure the same trees on a tenth of the points.
+            "    uploadPath: {",
+            f"      demolFiles: {upload['demol_65_files']},",
+            f"      demolTreesReported: {upload['demol_65_trees_reported']},",
+            f"      demolDbhMaeCm: {upload['demol_65_dbh_mae_cm']},",
+            f"      cameroonFiles: {upload['cameroon_61_files']},",
+            f"      cameroonTreesReported: {upload['cameroon_61_trees_reported']},",
+            f"      cameroonDbhMaeCm: {upload['cameroon_61_dbh_mae_cm']},",
+            "    },",
             # The tropical cohort, and the three numbers that have to travel
-            # together. dbhGateAppliedMaeCm is what a user is handed; it is an
-            # average over gatePassedTrees of gatePassedTrees + gateRefusedTrees,
-            # and dbhMaeCm is what the same stage produces when forced to answer
-            # for every tree. Publishing the first alone is how 27 of 60 reads
-            # as 60 of 60.
+            # together. dbhGateAppliedMaeCm is an average over gatePassedTrees
+            # of gatePassedTrees + gateRefusedTrees, and dbhMaeCm is what the
+            # same stage produces when forced to answer for every tree.
+            # Publishing the first alone is how 27 of 60 reads as 60 of 60.
             "    cameroon61: {",
             f"      trees: {cameroon['trees']},",
             f"      treesMeasured: {cameroon['trees_measured']},",
@@ -704,6 +750,7 @@ def render_truth_block(manifest: dict[str, Any]) -> str:
     demol = manifest["validation"]["demol_65"]
     cameroon = manifest["validation"]["cameroon_61"]
     plots = manifest["validation"]["plot_for_instance"]
+    upload = manifest["validation"]["upload_path"]
     core = manifest["core_demo"]
     candidate = manifest["candidate"]
     independent = manifest["validation"].get("pointnet_independent")
@@ -726,6 +773,15 @@ def render_truth_block(manifest: dict[str, Any]) -> str:
                 f"- Wan 2021 held-out: Wood IoU `{wan['wood_iou']}`, "
                 f"Leaf IoU `{wan['leaf_iou']}`, Mean IoU `{wan['mean_iou']}`, "
                 f"accuracy `{wan['accuracy']}`. The held-out loader was also used for best-epoch selection."
+            ),
+            (
+                f"- What an uploaded single-tree file returns, at 200,000 points: DBH MAE "
+                f"`{upload['demol_65_dbh_mae_cm']} cm` over `{upload['demol_65_trees_reported']}` "
+                f"of `{upload['demol_65_files']}` Belgian trees and DBH MAE "
+                f"`{upload['cameroon_61_dbh_mae_cm']} cm` over "
+                f"`{upload['cameroon_61_trees_reported']}` of `{upload['cameroon_61_files']}` "
+                "tropical ones; the rest get no diameter. The two lines below measure the "
+                "same trees on 20,000 points."
             ),
             (
                 f"- Demol isolated-tree validation ({demol['trees']} trees): DBH MAE "

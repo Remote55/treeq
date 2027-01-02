@@ -20,8 +20,9 @@ by the species.
 
 The obvious first guess, and wrong. The published evaluation caps each tree at
 20,000 points while `field_eval` and `pipeline.main` both default to 200,000 —
-the product runs at ten times the density the evidence describes, which is worth
-knowing on its own. Measuring the same 21 trees at each budget:
+the product runs at ten times the density this evidence describes. What an upload
+returns is measured on its own in [DEMOL_EVIDENCE_CHAIN.md](DEMOL_EVIDENCE_CHAIN.md).
+Measuring the same 21 trees at each budget:
 
 | points per tree | DBH bias | MAE |
 |---|---:|---:|

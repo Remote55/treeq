@@ -17,7 +17,7 @@ import { decimate, parsePly } from '@/lib/ply-loader';
 import { LIMITS_LABEL_TH } from '@/lib/upload-limits';
 
 const { baseline, candidate } = CORE_DEMO_EVIDENCE;
-const { demol65, cameroon61, pointnetIndependent } = CORE_DEMO_EVIDENCE.validation;
+const { demol65, cameroon61, uploadPath, pointnetIndependent } = CORE_DEMO_EVIDENCE.validation;
 // The separation quality that describes what ships: the default backend,
 // measured on a cohort it never trained on. The Wan held-out numbers belong to
 // the candidate and to a split that also picked its best epoch.
@@ -59,11 +59,11 @@ const JOURNEY = [
     technical: [
       'วัดเส้นผ่านศูนย์กลางลำต้นที่ระดับ 1.3 เมตร',
       'คำนวณปริมาตรจากแบบจำลองทรงกระบอก QSM',
-      `ค่าคลาดเคลื่อนเฉลี่ย ${demol65.dbhGateAppliedMaeCm.toFixed(2)} ซม. จากต้นไม้เขตอบอุ่น ${demol65.gatePassedTrees} ต้นที่ผ่านเกณฑ์คุณภาพการวัด`,
+      `ค่าคลาดเคลื่อนเฉลี่ย ${uploadPath.demolDbhMaeCm.toFixed(2)} ซม. จากต้นไม้เขตอบอุ่น ${uploadPath.demolTreesReported} ต้นที่ผ่านเกณฑ์คุณภาพการวัด`,
       // The tropical figure belongs beside the temperate one, not instead of
       // it: the cohorts answer different questions and both are quoted.
-      `${cameroon61.dbhGateAppliedMaeCm.toFixed(2)} ซม. จากต้นไม้เขตร้อนที่โค่นและชั่งจริง ` +
-        `(${cameroon61.gatePassedTrees} ต้นที่ผ่านเกณฑ์คุณภาพการวัด)`,
+      `${uploadPath.cameroonDbhMaeCm.toFixed(2)} ซม. จากต้นไม้เขตร้อนที่โค่นและชั่งจริง ` +
+        `(${uploadPath.cameroonTreesReported} ต้นที่ผ่านเกณฑ์คุณภาพการวัด)`,
     ],
   },
   {
@@ -556,9 +556,9 @@ useEffect(() => {
       <div className="h-full [&>*]:h-full">
         <EvidenceMetric
           label="ค่าคลาดเคลื่อนการวัดขนาดลำต้น · เขตอบอุ่น"
-          value={`${demol65.dbhGateAppliedMaeCm.toFixed(2)} ซม.`}
+          value={`${uploadPath.demolDbhMaeCm.toFixed(2)} ซม.`}
           note={
-            `ต้นไม้จริงแยกเดี่ยวจากเบลเยียม ${demol65.trees} ต้น ค่านี้มาจาก ${demol65.gatePassedTrees} ต้นที่ผ่านเกณฑ์คุณภาพการวัด ` +
+            `ต้นไม้จริงแยกเดี่ยวจากเบลเยียม ${uploadPath.demolFiles} ต้น ส่งผ่านเส้นทางเดียวกับไฟล์ที่อัปโหลด ค่านี้มาจาก ${uploadPath.demolTreesReported} ต้นที่ผ่านเกณฑ์คุณภาพการวัด ` +
             `ถ้าบังคับให้ตอบทุกต้นจะเป็น ${demol65.dbhMaeCm.toFixed(2)} ซม.`
           }
         />
@@ -569,10 +569,10 @@ useEffect(() => {
       <div className="h-full [&>*]:h-full">
         <EvidenceMetric
           label="ค่าคลาดเคลื่อนการวัดขนาดลำต้น · เขตร้อน"
-          value={`${cameroon61.dbhGateAppliedMaeCm.toFixed(2)} ซม.`}
+          value={`${uploadPath.cameroonDbhMaeCm.toFixed(2)} ซม.`}
           note={
             `ชุดแคเมอรูนที่โค่นและชั่งจริงทั้งหมด ${cameroon61.trees} ต้น ` +
-            `วัดได้ ${cameroon61.treesMeasured} ต้น — ค่านี้มาจาก ${cameroon61.gatePassedTrees} ต้นที่ผ่านเกณฑ์คุณภาพการวัด`
+            `ส่งผ่านเส้นทางเดียวกับไฟล์ที่อัปโหลด ค่านี้มาจาก ${uploadPath.cameroonTreesReported} ต้นที่ผ่านเกณฑ์คุณภาพการวัด`
           }
           tone="dark"
         />
@@ -580,11 +580,11 @@ useEffect(() => {
 
       {/* The refusal count is not a caveat, it is half the headline. An
           average over the trees that passed says nothing about the trees
-          that did not, and 27 of 60 reads as 60 of 60 without this. */}
+          that did not, and 27 of 61 reads as 61 of 61 without this. */}
       <div className="h-full [&>*]:h-full">
         <EvidenceMetric
           label="ต้นที่ระบบปฏิเสธไม่วัด"
-          value={`${cameroon61.gateRefusedTrees} จาก ${cameroon61.treesMeasured}`}
+          value={`${uploadPath.cameroonFiles - uploadPath.cameroonTreesReported} จาก ${uploadPath.cameroonFiles}`}
           note="ต้นที่ไม่ผ่านเกณฑ์การวัดในชุดนี้ ข้อมูลอ้างอิงไม่มีป้ายกำกับพูพอนรายต้น จึงยังระบุสาเหตุว่าเป็นพูพอนไม่ได้"
           tone="lichen"
         />
@@ -594,7 +594,7 @@ useEffect(() => {
         <EvidenceMetric
           label="ค่าคลาดเคลื่อนถ้าบังคับให้ตอบทุกต้น"
           value={`${cameroon61.dbhMaeCm.toFixed(2)} ซม.`}
-          note={`ค่าเฉลี่ยความผิดพลาดสัมบูรณ์ของ ${cameroon61.treesMeasured} ต้นที่วัดได้เมื่อไม่ใช้เกณฑ์ปฏิเสธ ไม่ใช่ขอบบนของความผิดพลาดรายต้น`}
+          note={`ค่าเฉลี่ยความผิดพลาดสัมบูรณ์ของ ${cameroon61.treesMeasured} ต้นที่วัดได้เมื่อไม่ใช้เกณฑ์ปฏิเสธ ทดสอบที่ 20,000 จุดต่อต้น ไม่ใช่ขอบบนของความผิดพลาดรายต้น`}
         />
       </div>
     </div>

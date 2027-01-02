@@ -148,28 +148,37 @@ Carbon scales with DBH squared. A 0.8 cm under-read on a 30 cm stem is 5% of
 basal area, which flows straight into the Chave estimate. That belongs in the
 uncertainty discussion, not in a footnote.
 
-## What this evidence still does not cover
+## What an upload returns
 
-**It measures a pipeline running at one tenth the product's point budget.** The
-protocol freezes `max_points` at 20,000. `field_eval.load_point_cloud` and
-`pipeline.main` both default to 200,000, the CLI flag defaults to 200,000, and
-the API never overrides it, so every real analysis runs at ten times the density
-the published figures describe.
+Everything above is the measuring stage called directly on 20,000 points a tree.
+An upload keeps up to 200,000 and goes through `process_points`, so until 2
+January 2027 the published figures described something no user ran.
+`services/ml/scripts/derive_upload_evidence.py` measures the path they do run:
 
-For DBH this is measured and immaterial — over the same 21 trees the bias is
-−0.780 cm at 20,000, −0.885 at 60,000 and −0.809 at 200,000, and
-[DBH_BIAS_AND_BARK.md](DBH_BIAS_AND_BARK.md) has the working. **For height and
-volume it is not measured.** Volume comes from a taper fit over slices, and a
-slice thinned to a tenth is a different fit from a slice that is not; there is
-no reason to assume the DBH result carries over, and no measurement here says
-it does.
+| 65 Belgian trees | trees reported | DBH MAE | worst | height MAE | volume MAPE |
+|---|---:|---:|---:|---:|---:|
+| sent as a single tree | 61 | **1.00 cm** | 2.47 cm | 0.55 m | 11.0% |
+| sent as a plot | 56 | 1.37 cm | 3.69 cm | 0.58 m | 12.0% |
 
-The 20,000 cap was a reasonable choice for its original purpose — comparing two
-wood/leaf backends, where both sides pay it equally — and it became the
-published accuracy figure by inheritance rather than by decision. Closing this
-means deriving a second artefact at the shipped budget and publishing that as
-the product's accuracy, keeping the 20,000 run as the backend comparison it was
-built for.
+The README and the landing page quote the first row. The result is
+`docs/evidence/upload_path/result.json`, held to the manifest the same way as the
+others. It needs both cohorts and takes about eight minutes:
+
+```bash
+cd services/ml && .venv/Scripts/python.exe scripts/derive_upload_evidence.py --check
+```
+
+Ten times the points makes little difference here. Over the 60 trees both ways
+report, DBH error is 0.97 cm at 20,000 and 0.99 through the upload path, height
+0.56 and 0.55 m, volume 11.0% and 11.2%. The tropical cohort moves more, 1.26 to
+1.47 cm: see [CAMEROON_EVIDENCE_CHAIN.md](CAMEROON_EVIDENCE_CHAIN.md).
+
+Choosing the wrong input mode costs more than the point count does. The same 56
+trees read 0.99 cm as single trees and 1.37 as plots, and 5 more get no diameter.
+Nothing in the product notices the wrong choice.
+
+The 20,000-point run stays as it is. It was built to compare two wood/leaf
+methods, and both sides pay the cap equally.
 
 ## Refreshing the figures
 

@@ -42,7 +42,8 @@ requires a separate reviewed default-switch decision.
 - Default wood/leaf backend: `tlsep` — **Implemented**
 - PointNet++: **Experimental**, not promoted
 - Wan held-out: Wood IoU `0.418`, Leaf IoU `0.808`, Mean IoU `0.613`, accuracy `0.831`; held-out loader ใช้เลือก best epoch ด้วย
-- Demol isolated-tree 65 ต้น: DBH MAE `1.261823 cm` เมื่อบังคับให้ตอบทุกต้น และ `0.970622 cm` บน 61 ต้นที่ระบบยอมตอบ, Height MAE `0.543323 m`, Volume MAPE `12.709844%`; geometry only
+- ไฟล์ต้นเดี่ยวที่ผู้ใช้อัปโหลด (200,000 จุด): DBH MAE `1.00102 cm` บน 61 จาก 65 ต้นของเบลเยียม และ `1.465556 cm` บน 27 จาก 61 ต้นของแคเมอรูน ที่เหลือไม่ได้ค่า
+- Demol isolated-tree 65 ต้น ที่ 20,000 จุดต่อต้น: DBH MAE `1.261823 cm` เมื่อบังคับให้ตอบทุกต้น และ `0.970622 cm` บน 61 ต้นที่ระบบยอมตอบ, Height MAE `0.543323 m`, Volume MAPE `12.709844%`; geometry only
 - Species classification: **Stub**
 - WebSocket, GIS, Marketplace/certificate และ production RunPod: **Planned**
 - Carbon stock/CO2e เป็นค่าประมาณ ไม่ใช่ certified/tradable carbon credits

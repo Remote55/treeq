@@ -26,6 +26,14 @@ export const CORE_DEMO_EVIDENCE = {
       gatePassedTrees: 61,
       volumeMapePct: 12.709844,
     },
+    uploadPath: {
+      demolFiles: 65,
+      demolTreesReported: 61,
+      demolDbhMaeCm: 1.00102,
+      cameroonFiles: 61,
+      cameroonTreesReported: 27,
+      cameroonDbhMaeCm: 1.465556,
+    },
     cameroon61: {
       trees: 61,
       treesMeasured: 60,
