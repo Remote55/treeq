@@ -116,6 +116,33 @@ CAMEROON_PUBLISHED_FIELDS = {
 
 CAMEROON_RESULT_PATH = "docs/evidence/cameroon_61/result.json"
 
+PLOT_RESULT_PATH = "docs/evidence/plot_for_instance/result.json"
+
+
+def plot_figures(metrics: dict[str, Any]) -> dict[str, Any]:
+    """The plot figures this manifest publishes, read from the scored result.
+
+    The mean is over collections, not trees: one collection holds half the
+    trees and would otherwise decide the number. The only tropical collection
+    is published beside it because that is the weakest and the nearest to
+    Thailand, and an average hides it.
+    """
+    detection = metrics["detection"]
+    collections = metrics["detection_by_collection"]
+    f1 = [collection["f1"] for collection in collections.values()]
+    return {
+        "plots": detection["plots"],
+        "reference_trees": detection["reference_trees"],
+        "trees_found": detection["matched"],
+        "recall": detection["recall"],
+        "precision": detection["precision"],
+        "mean_f1_over_collections": round(sum(f1) / len(f1), 4),
+        "collections": len(f1),
+        "tropical_collection_f1": collections["Yuchen"]["f1"],
+        "tropical_collection_trees": collections["Yuchen"]["reference_trees"],
+        "trees_given_a_diameter": metrics["reported"]["trees_given_a_diameter"],
+    }
+
 #: Documents that quote accuracy figures in hand-written prose.
 #:
 #: The TREEQ_TRUTH block is regenerated from the manifest, so the numbers inside
@@ -364,6 +391,40 @@ def validate_cameroon(block: Any, *, repo_root: str | Path | None) -> None:
         )
 
 
+def validate_plots(block: Any, *, repo_root: str | Path | None) -> None:
+    """Check the published plot figures against the scored exam result."""
+    label = "validation.plot_for_instance"
+    if not isinstance(block, dict):
+        raise ValueError(f"{label} must be an object")
+    _require_keys(block, {"result_path", "result_sha256"}, label)
+    if block["result_path"] != PLOT_RESULT_PATH:
+        raise ValueError(f"{label} result_path must be {PLOT_RESULT_PATH}")
+    _require_sha256(block["result_sha256"], f"{label} result_sha256")
+
+    if repo_root is None:
+        return
+
+    result_file = Path(repo_root) / PLOT_RESULT_PATH
+    if not result_file.is_file():
+        raise ValueError(
+            f"{PLOT_RESULT_PATH} is missing; the published figures have no source"
+        )
+    raw = result_file.read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    if digest != block["result_sha256"]:
+        raise ValueError(
+            f"{PLOT_RESULT_PATH} has changed since it was reviewed "
+            f"(recorded {block['result_sha256']}, found {digest})"
+        )
+
+    expected = plot_figures(json.loads(raw.decode("utf-8"))["metrics"])
+    disagreeing = sorted(
+        name for name, value in expected.items() if block.get(name) != value
+    )
+    if disagreeing:
+        raise ValueError(f"{label} disagrees with the derived result for {disagreeing}")
+
+
 def load_manifest(
     path: str | Path, *, repo_root: str | Path | None = None
 ) -> dict[str, Any]:
@@ -423,7 +484,9 @@ def load_manifest(
     # still pass -- and the figures the site publishes would silently revert to
     # the temperate ones.
     _require_keys(
-        validation, {"wan_held_out", "demol_65", "cameroon_61"}, "validation"
+        validation,
+        {"wan_held_out", "demol_65", "cameroon_61", "plot_for_instance"},
+        "validation",
     )
     wan = validation["wan_held_out"]
     for name, expected in EXPECTED_WAN.items():
@@ -431,6 +494,7 @@ def load_manifest(
             raise ValueError(f"Wan held-out {name} must equal {expected}")
     validate_demol(validation["demol_65"], repo_root=repo_root)
     validate_cameroon(validation["cameroon_61"], repo_root=repo_root)
+    validate_plots(validation["plot_for_instance"], repo_root=repo_root)
     independent = validation.get("pointnet_independent")
     if independent is not None:
         if repo_root is None:
@@ -632,6 +696,7 @@ def render_truth_block(manifest: dict[str, Any]) -> str:
     wan = manifest["validation"]["wan_held_out"]
     demol = manifest["validation"]["demol_65"]
     cameroon = manifest["validation"]["cameroon_61"]
+    plots = manifest["validation"]["plot_for_instance"]
     core = manifest["core_demo"]
     candidate = manifest["candidate"]
     independent = manifest["validation"].get("pointnet_independent")
@@ -679,6 +744,17 @@ def render_truth_block(manifest: dict[str, Any]) -> str:
                 "not a causal error decomposition. These clouds arrive leaf-stripped and are single "
                 "trees, so this validates neither stage 5 nor stages 1-4, and "
                 "Cameroon is not Thailand."
+            ),
+            (
+                f"- FOR-instance V2 forest plots: `{plots['trees_found']}` of "
+                f"`{plots['reference_trees']}` trees found in `{plots['plots']}` plots, "
+                f"precision `{plots['precision']}`; mean F1 over the "
+                f"`{plots['collections']}` collections "
+                f"`{plots['mean_f1_over_collections']}`, but only "
+                f"`{plots['tropical_collection_f1']}` in the one tropical collection "
+                f"(`{plots['tropical_collection_trees']}` trees). "
+                f"`{plots['trees_given_a_diameter']}` trees got a diameter, and there is "
+                "no field diameter to check those against."
             ),
             *(
                 [

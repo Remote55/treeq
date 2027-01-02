@@ -25,7 +25,7 @@
 
 ## Tech Stack (เฉพาะที่ใช้จริง)
 
-- **Web:** Next.js 14 + TypeScript + Tailwind + Three.js — deploy บน Vercel
+- **Web:** Next.js 15 + React 19 + TypeScript + Tailwind 3 + Three.js — deploy บน Vercel
 - **API:** FastAPI synchronous · **ไม่มี database layer** (ถอดออกแล้ว ดู `docs/DATABASE_TEARDOWN.md`)
 - **ML:** numpy + scipy + scikit-image + laspy · **ไม่มี GPU ไม่มี torch ในเส้นทาง production**
 - **Auth/Storage:** Supabase
@@ -56,11 +56,15 @@
 |---|---:|---|
 | Demol 2021 (เบลเยียม เขตอบอุ่น) | 65 | geometry เท่านั้น |
 | Momo Takoudjou 2018 (แคเมอรูน เขตร้อน) | 61 | geometry + **allometric กับมวลที่ชั่งจริง** |
+| FOR-instance V2 (แปลงป่า 29 แปลง) | 1,654 | แยกพื้น แยกต้น แยกไม้กับใบ · **ไม่มีค่า DBH จริงให้เทียบ** |
 
 ตัวเลขที่ผู้ใช้ได้รับ: **DBH MAE 1.37 ซม.** (27 ต้นที่ผ่าน gate) · รายละเอียดใน
 [`docs/ml/CAMEROON_EVIDENCE_CHAIN.md`](docs/ml/CAMEROON_EVIDENCE_CHAIN.md)
 
-**ยังไม่ validate:** ขั้น 1–4 (ยังไม่เคยทดสอบบน plot จริง) · ขั้น 5 บนต้นไม้เขตร้อน ·
+**แยกต้นในแปลง:** เจอ 815 จาก 1,654 ต้น F1 เฉลี่ย 0.61 แต่ชุดเขตร้อนได้แค่ 0.29 ·
+ชุดสอบนี้เปิดดูแล้ว **ห้ามใช้ปรับหรือเลือกวิธีอีก** ([เกณฑ์](docs/ml/PLOT_EVALUATION_PROTOCOL.md))
+
+**ยังไม่ validate:** DBH ในแปลงจริง · ขั้น 5 แทบไม่ชนะการเดาว่าเป็นไม้ทั้งหมด ·
 ขั้น 7 species classifier ยังเป็น Stub · และยังไม่เคยทดสอบกับต้นไม้ในไทย
 
 ## รันเทสต์ในเครื่อง

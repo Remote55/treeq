@@ -96,6 +96,23 @@
       "scope": "Isolated-tree inputs capped at 20,000 points, min-Z normalization, tlsep wood/leaf separation, and QSM-derived geometry, scored against 61 destructively harvested tropical trees (tape DBH, felled height, harvested above-ground mass) and against the cohort authors' own published TLS reference (DBH_L, Hauteur_L, edited QSM volume) on the identical clouds. Two allometric routes are scored against harvested AGB -- Chave 2014 pantropical and T-VER's mixed_deciduous row -- with measurement error separated from equation error by costing each tree once from the point cloud and once from the tape. qsm.py's taper constants are the ones calibrated on the 65 Belgian Demol trees, unchanged; see result.json's protocol block.",
       "excludes": "This does not validate full-pipeline stages 1-4 (isolated trees only, no real plot end to end), stage 5 / wood-leaf separation (these clouds arrive already leaf-stripped by the original authors, so no wood/leaf accuracy claim is made here), stage 7 / species classification (still a stub), or Thailand (Cameroon is tropical, semi-deciduous forest and not Thai; T-VER is scored on African trees because that is the closest check available without field access, not because it has been validated on a Thai tree). Carbon credits are unaffected: nothing here makes any output a tradable or certified credit."
     },
+    "plot_for_instance": {
+      "dataset": "FOR-instance V2 test split (Hugging Face copy, revision 3c3e9436)",
+      "result_path": "docs/evidence/plot_for_instance/result.json",
+      "result_sha256": "9f157dbfa5dafcd18b2e615a5d4ecd74b697ed0d3198d458ba0da1f304905cff",
+      "plots": 29,
+      "reference_trees": 1654,
+      "trees_found": 815,
+      "recall": 0.4927,
+      "precision": 0.661,
+      "mean_f1_over_collections": 0.6068,
+      "collections": 9,
+      "tropical_collection_f1": 0.2857,
+      "tropical_collection_trees": 24,
+      "trees_given_a_diameter": 14,
+      "scope": "Ground, tree detection and wood/leaf separation on whole forest plots through the same path an upload takes, scored against labelled points under docs/ml/PLOT_EVALUATION_PROTOCOL.md. A tree counts as found when its points overlap a labelled tree by at least half.",
+      "excludes": "The set has no field diameters, heights or masses, so this validates no measurement. It is mostly temperate and conifer forest scanned from the air, has one small tropical collection and nothing from Thailand. The split has been opened twice and cannot examine another detection method."
+    },
     "pointnet_independent": {
       "result_path": "docs/evidence/pointnet_independent_eval/result.json",
       "result_sha256": "58921ee2bc38af67d6d5a9c080840e83ca59439cb4ac151cf26c59e059534096",
@@ -157,16 +174,16 @@
     {
       "name": "3. Canopy height model",
       "status": "Implemented",
-      "implementation": "Grid maximum Z with morphological filling/smoothing",
+      "implementation": "Grid maximum Z with morphological filling/smoothing; not run by default since tree detection stopped using it",
       "evidence": "services/ml/pipeline/canopy_height_model.py",
-      "claim": "Operational CHM; not the full multi-threshold pit-free algorithm."
+      "claim": "Kept for the previous detection method, which needs it. Not the full multi-threshold pit-free algorithm."
     },
     {
       "name": "4. Individual-tree segmentation",
       "status": "Implemented",
-      "implementation": "Local-maxima markers plus watershed segmentation",
+      "implementation": "Stems found between 0.5 and 5 m, then each crown point joined to the stem it reaches by the shortest path",
       "evidence": "services/ml/pipeline/tree_segmentation.py",
-      "claim": "Implemented watershed tree segmentation."
+      "claim": "Scored on 29 labelled forest plots. Weak in tropical and layered stands."
     },
     {
       "name": "5a. Wood/leaf baseline",
