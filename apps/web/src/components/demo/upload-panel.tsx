@@ -1,7 +1,9 @@
 import React from 'react';
 
+import type { InputMode } from '../../lib/api';
 import type { UploadState } from '../../lib/demo-upload';
 import { Button } from '../ui/button';
+import { INPUT_MODE_NEEDED_ID, InputModeChoice, InputModeNeeded } from '../upload/input-mode';
 import { UploadDropzone } from './upload-dropzone';
 
 /**
@@ -12,15 +14,18 @@ import { UploadDropzone } from './upload-dropzone';
 export function UploadPanel({
   state,
   onSelect,
+  onChooseMode,
   onStart,
   onReset,
 }: {
   state: UploadState;
   onSelect: (file: File) => void;
+  onChooseMode: (mode: InputMode) => void;
   onStart: () => void;
   onReset: () => void;
 }) {
   const busy = state.kind === 'uploading' || state.kind === 'processing';
+  const unanswered = state.kind === 'ready' && state.inputMode === null;
 
   return (
     <section className="rounded-[1.25rem] border border-hairline bg-paper p-5 sm:p-7">
@@ -34,12 +39,26 @@ export function UploadPanel({
 
       <UploadDropzone state={state} onSelect={onSelect} />
 
+      {'file' in state && (
+        <div className="mt-5">
+          <InputModeChoice value={state.inputMode} onChange={onChooseMode} disabled={busy} />
+        </div>
+      )}
+
       <div className="mt-5 flex flex-wrap items-center gap-3">
         {state.kind === 'ready' && (
-          <Button type="button" variant="editorial" size="xl" onClick={onStart}>
+          <Button
+            type="button"
+            variant="editorial"
+            size="xl"
+            onClick={onStart}
+            disabled={unanswered}
+            aria-describedby={unanswered ? INPUT_MODE_NEEDED_ID : undefined}
+          >
             เริ่มวิเคราะห์
           </Button>
         )}
+        {unanswered && <InputModeNeeded />}
 
         {(state.kind === 'complete' || state.kind === 'failed') && (
           <Button type="button" variant="editorialOutline" size="xl" onClick={onReset}>

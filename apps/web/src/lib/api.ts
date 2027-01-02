@@ -7,7 +7,7 @@
 
 import { readRuntimeCredentials } from './demo-runtime';
 import { createClient } from './supabase';
-import { AnalysisContractError, parseAnalyzeResponse } from './analysis-contract';
+import { AnalysisContractError, parseAnalyzeResponseFor } from './analysis-contract';
 import { digest, digestBytes, parseRunBundle, parseRunRequest } from './run-contract';
 import type { RunBundle } from './run-contract';
 import type {
@@ -331,11 +331,7 @@ export async function analyzePointCloud(
     if (error instanceof SyntaxError) throw new AnalysisContractError();
     throw error;
   }
-  const result = parseAnalyzeResponse(payload);
-  // An API older than this field ignores it, measures the file as a plot and
-  // says nothing, so a missing mode means "plot" and not "as requested".
-  if ((result.metadata.input_mode ?? 'plot') !== inputMode) throw new AnalysisContractError();
-  return result;
+  return parseAnalyzeResponseFor(inputMode, payload);
 }
 
 /**

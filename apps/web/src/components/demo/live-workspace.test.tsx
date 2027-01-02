@@ -69,7 +69,7 @@ describe('DemoShell live mode', () => {
   });
 
   it('names the file being processed so a slow run is not mistaken for a hang', () => {
-    const markup = renderLive({ kind: 'processing', file });
+    const markup = renderLive({ kind: 'processing', file, inputMode: 'plot' });
     expect(markup).toContain('กำลังประมวลผล');
     expect(markup).toContain('plot.ply');
     expect(markup).toContain('aria-live="polite"');
@@ -80,7 +80,7 @@ describe('DemoShell live mode', () => {
   // manifest. A live run has no manifest, so if this panel ever appeared beside
   // live numbers it would lend them an authority they do not have.
   it('never shows the provenance panel beside a live result', () => {
-    const markup = renderLive({ kind: 'complete', file, result: liveResult });
+    const markup = renderLive({ kind: 'complete', file, inputMode: 'plot', result: liveResult });
     expect(markup).toContain('1,289.74');
     expect(markup).not.toContain('ที่มาของผลลัพธ์');
     expect(markup).not.toContain('Commit ที่ใช้วิเคราะห์');
@@ -88,9 +88,55 @@ describe('DemoShell live mode', () => {
   });
 
   it('explains excluded trees on a live run, exactly as the frozen route does', () => {
-    const markup = renderLive({ kind: 'complete', file, result: liveResult });
+    const markup = renderLive({ kind: 'complete', file, inputMode: 'plot', result: liveResult });
     expect(markup).toContain('ต้นไม้ที่ตรวจพบ');
     expect(markup).toContain('ไม่พบจุดลำต้นหลังแยกลำต้น–ใบ จึงวัดขนาดไม่ได้');
+  });
+});
+
+describe('DemoShell live upload asks what the file holds', () => {
+  const startButton = (markup: string) =>
+    markup.match(/<button[^>]*>เริ่มวิเคราะห์<\/button>/)?.[0];
+  const radios = (markup: string) => markup.match(/<input[^>]*type="radio"[^>]*>/g) ?? [];
+
+  it('asks once there is a file, and not before', () => {
+    expect(radios(renderLive({ kind: 'idle' }))).toHaveLength(0);
+    const markup = renderLive({ kind: 'ready', file, inputMode: null });
+    expect(markup).toContain('ไฟล์นี้เป็นต้นไม้ต้นเดียวหรือทั้งแปลง');
+    expect(radios(markup)).toHaveLength(2);
+    expect(radios(markup).join()).not.toContain('checked');
+  });
+
+  it('holds the start button back until it is answered, and says why', () => {
+    const waiting = renderLive({ kind: 'ready', file, inputMode: null });
+    expect(startButton(waiting)).toMatch(/\sdisabled(=""|\s|>)/);
+    const reasonId = startButton(waiting)!.match(/aria-describedby="([^"]+)"/)![1];
+    expect(waiting).toContain(`id="${reasonId}"`);
+
+    const answered = renderLive({ kind: 'ready', file, inputMode: 'single_tree' });
+    expect(startButton(answered)).not.toMatch(/\sdisabled(=""|\s|>)/);
+    expect(radios(answered).filter((input) => input.includes('checked'))).toHaveLength(1);
+  });
+
+  it('locks the answer while the run is in flight', () => {
+    const fieldset = renderLive({ kind: 'uploading', file, inputMode: 'plot' })
+      .match(/<fieldset[^>]*>/)?.[0];
+    expect(fieldset).toContain('disabled');
+  });
+
+  it('points to the other choice when a plot run finds no trees', () => {
+    const empty: ResultForView = {
+      summary: { total_trees: 0, total_carbon_kg: 0, total_co2eq_kg: 0 },
+      trees: [],
+    };
+    const hint = 'วัดต้นไม้ในไฟล์นี้ไม่ได้เลยเมื่อวิเคราะห์แบบทั้งแปลง';
+    expect(renderLive({ kind: 'complete', file, inputMode: 'plot', result: empty })).toContain(hint);
+    expect(
+      renderLive({ kind: 'complete', file, inputMode: 'single_tree', result: empty }),
+    ).not.toContain(hint);
+    expect(
+      renderLive({ kind: 'complete', file, inputMode: 'plot', result: liveResult }),
+    ).not.toContain(hint);
   });
 });
 

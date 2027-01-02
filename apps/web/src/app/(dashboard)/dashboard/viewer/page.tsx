@@ -26,6 +26,12 @@ import { ViewerAnalysisBadge } from '@/components/demo/mode-badge';
 import { TreeResultTable } from '@/components/demo/tree-result-table';
 import { CompactWorkspaceHeader } from '@/components/layout/compact-workspace-header';
 import { ScrollToTop } from '@/components/layout/scroll-to-top';
+import {
+  INPUT_MODE_NEEDED_ID,
+  InputModeChoice,
+  InputModeNeeded,
+  NoTreesInPlotNote,
+} from '@/components/upload/input-mode';
 import { ViewerStage } from '@/components/viewer/viewer-stage';
 import { CORE_DEMO_EVIDENCE } from '@/generated/core-demo-evidence';
 import { generateDemoTree, type PointCloud } from '@/lib/demo-pointcloud';
@@ -34,21 +40,6 @@ import { decimate, parsePly } from '@/lib/ply-loader';
 import { toResultViewModel } from '@/lib/result-view-model';
 
 const MAX_POINTS = 200_000;
-
-// Each hint says what the wrong answer does, because neither mistake raises an
-// error: one finds no trees, the other reports a whole plot as one tree.
-const INPUT_MODES: ReadonlyArray<{ value: InputMode; label: string; hint: string }> = [
-  {
-    value: 'single_tree',
-    label: 'ต้นไม้ต้นเดียว',
-    hint: 'ตัดมาเฉพาะต้นเดียวแล้ว ถ้ายังมีต้นอื่นติดมา ระบบจะนับรวมเป็นต้นเดียวและตัวเลขจะผิด',
-  },
-  {
-    value: 'plot',
-    label: 'ทั้งแปลง',
-    hint: 'มีหลายต้นและมีพื้นดินติดมาด้วย ถ้าในไฟล์มีแค่ต้นเดียว ระบบจะหาต้นไม้ไม่เจอ',
-  },
-];
 
 export default function ViewerPage() {
   const demoTree = useMemo(() => generateDemoTree({ seed: 42 }), []);
@@ -373,7 +364,12 @@ export default function ViewerPage() {
             </CardContent>
           </Card>
 
-          <div className={`mt-6 grid gap-6 ${resultView ? 'lg:grid-cols-12' : ''}`}>
+          {/* grid-cols-1, not the implicit column: that one is as wide as its
+              content, and the canvas is sized in pixels, so the page stayed as
+              wide as the window had been when the window got narrower. */}
+          <div
+            className={`mt-6 grid grid-cols-1 gap-6 ${resultView ? 'lg:grid-cols-12' : ''}`}
+          >
             <div className={resultView ? 'lg:col-span-8' : ''}>
               <ViewerStage
                 title={loaded === null ? 'ต้นไม้ตัวอย่างจำลอง' : (fileName ?? 'ไฟล์ที่อัปโหลด')}
@@ -434,37 +430,14 @@ export default function ViewerPage() {
               <CardContent className="space-y-5">
                 {apiReady ? (
                   <>
-                    <fieldset disabled={analyzing || isLoading}>
-                      <legend className="text-sm font-medium">
-                        ไฟล์นี้เป็นต้นไม้ต้นเดียวหรือทั้งแปลง
-                      </legend>
-                      <div className="mt-1.5 grid max-w-2xl gap-2 sm:grid-cols-2">
-                        {INPUT_MODES.map((option) => (
-                          <label
-                            key={option.value}
-                            className="flex cursor-pointer items-start gap-2 rounded-lg border border-hairline bg-paper p-3 text-sm has-[:checked]:border-moss"
-                          >
-                            <input
-                              type="radio"
-                              name="input-mode"
-                              value={option.value}
-                              checked={inputMode === option.value}
-                              onChange={() => {
-                                discardAnalysis();
-                                setInputMode(option.value);
-                              }}
-                              className="focus-ring mt-0.5 size-4 shrink-0 accent-primary"
-                            />
-                            <span>
-                              <span className="block font-medium">{option.label}</span>
-                              <span className="mt-0.5 block text-xs text-forest-ink/70">
-                                {option.hint}
-                              </span>
-                            </span>
-                          </label>
-                        ))}
-                      </div>
-                    </fieldset>
+                    <InputModeChoice
+                      value={inputMode}
+                      disabled={analyzing || isLoading}
+                      onChange={(mode) => {
+                        discardAnalysis();
+                        setInputMode(mode);
+                      }}
+                    />
 
                     {/* Keep unknown species available; a catalogue density is
                         an estimate, not a measurement of the uploaded tree. */}
@@ -505,15 +478,11 @@ export default function ViewerPage() {
                       type="button"
                       onClick={runAnalysis}
                       disabled={analyzing || isLoading || !file || !inputMode}
-                      aria-describedby={inputMode ? undefined : 'input-mode-needed'}
+                      aria-describedby={inputMode ? undefined : INPUT_MODE_NEEDED_ID}
                     >
                       {analyzing ? 'กำลังวิเคราะห์… (อาจใช้เวลาสักครู่)' : 'วิเคราะห์คาร์บอน'}
                     </Button>
-                    {inputMode ? null : (
-                      <p id="input-mode-needed" className="text-sm text-forest-ink/70">
-                        เลือกก่อนว่าไฟล์นี้เป็นต้นไม้ต้นเดียวหรือทั้งแปลง แล้วจึงวิเคราะห์ได้
-                      </p>
-                    )}
+                    {inputMode ? null : <InputModeNeeded />}
 
                     {analyzeError ? (
                       <p className="text-sm text-destructive" role="alert">
@@ -522,13 +491,7 @@ export default function ViewerPage() {
                     ) : null}
 
                     {inputMode === 'plot' && analysis?.trees.length === 0 ? (
-                      <p
-                        className="rounded-xl border border-evidence-amber bg-gallery-ivory p-3.5 text-sm text-deep-forest"
-                        role="status"
-                      >
-                        วัดต้นไม้ในไฟล์นี้ไม่ได้เลยเมื่อวิเคราะห์แบบทั้งแปลง
-                        ถ้าในไฟล์มีต้นไม้ต้นเดียว ให้เลือก “ต้นไม้ต้นเดียว” ด้านบนแล้ววิเคราะห์อีกครั้ง
-                      </p>
+                      <NoTreesInPlotNote />
                     ) : null}
                   </>
                 ) : (

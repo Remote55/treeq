@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 
+import type { InputMode } from '../../lib/api';
 import { createDemoApiClient, DemoApiError } from '../../lib/demo-api';
 import { demoModeReducer, type DemoModeState } from '../../lib/demo-mode';
 import { consumeRuntimeHandoff } from '../../lib/demo-runtime';
@@ -9,6 +10,7 @@ import { uploadReducer, type UploadState } from '../../lib/demo-upload';
 import { loadFrozenDemo, type FrozenDemoBundle } from '../../lib/frozen-demo';
 import { toResultViewModel, type ResultViewModel } from '../../lib/result-view-model';
 import { Button } from '../ui/button';
+import { NoTreesInPlotNote } from '../upload/input-mode';
 import { JudgeDemoHeader } from './judge-demo-header';
 import { LegacyAssessmentNotice } from './legacy-assessment-notice';
 import { ModeBadge } from './mode-badge';
@@ -112,9 +114,14 @@ export function DemoShellController() {
     dispatchUpload({ type: 'SELECT', name: file.name, sizeBytes: file.size });
   }, []);
 
+  const handleChooseMode = useCallback((inputMode: InputMode) => {
+    dispatchUpload({ type: 'CHOOSE_MODE', inputMode });
+  }, []);
+
+  const inputMode = upload.kind === 'ready' ? upload.inputMode : null;
   const handleStart = useCallback(() => {
     const file = pickedFile.current;
-    if (!file) return;
+    if (!file || !inputMode) return;
     if (mode.kind !== 'production-live' && mode.kind !== 'local-live') return;
 
     runId.current += 1;
@@ -123,7 +130,7 @@ export function DemoShellController() {
 
     dispatchUpload({ type: 'START' });
     createDemoApiClient(mode.credentials)
-      .analyze(file, (phase) => {
+      .analyze(file, inputMode, (phase) => {
         if (isCurrent()) dispatchUpload({ type: 'PHASE', phase });
       })
       .then((result) => {
@@ -132,7 +139,7 @@ export function DemoShellController() {
       .catch((error: unknown) => {
         if (isCurrent()) dispatchUpload({ type: 'FAILED', messageTh: uploadErrorMessageTh(error) });
       });
-  }, [mode]);
+  }, [mode, inputMode]);
 
   const handleReset = useCallback(() => {
     runId.current += 1;
@@ -147,6 +154,7 @@ export function DemoShellController() {
       upload={upload}
       onUseFrozen={() => dispatch({ type: 'USE_FROZEN' })}
       onSelectFile={handleSelect}
+      onChooseMode={handleChooseMode}
       onStartAnalysis={handleStart}
       onResetUpload={handleReset}
     />
@@ -159,6 +167,7 @@ export function DemoShell({
   upload = { kind: 'idle' },
   onUseFrozen,
   onSelectFile = () => undefined,
+  onChooseMode = () => undefined,
   onStartAnalysis = () => undefined,
   onResetUpload = () => undefined,
 }: {
@@ -167,6 +176,7 @@ export function DemoShell({
   upload?: UploadState;
   onUseFrozen: () => void;
   onSelectFile?: (file: File) => void;
+  onChooseMode?: (mode: InputMode) => void;
   onStartAnalysis?: () => void;
   onResetUpload?: () => void;
 }) {
@@ -206,6 +216,7 @@ export function DemoShell({
               <UploadPanel
                 state={upload}
                 onSelect={onSelectFile}
+                onChooseMode={onChooseMode}
                 onStart={onStartAnalysis}
                 onReset={onResetUpload}
               />
@@ -224,6 +235,11 @@ export function DemoShell({
                   pipeline {mode.pipelineVersion}
                 </p>
               </div>
+              {upload.inputMode === 'plot' && upload.result.summary.total_trees === 0 && (
+                <div className="mt-6">
+                  <NoTreesInPlotNote />
+                </div>
+              )}
               <ResultSummary view={toResultViewModel(upload.result)} />
 
               {/* A live run has no manifest to check, so it gets no provenance

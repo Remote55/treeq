@@ -1,4 +1,5 @@
 /** Legacy transport validation. This does not promote results to accepted QC. */
+import type { InputMode } from './api';
 import { AnalyzeResponseSchema, type AnalyzeResponse } from './generated/legacy-analysis-v1';
 import { buildLegacyAssessment, sameAssessment } from './legacy-assessment';
 
@@ -59,4 +60,16 @@ export function parseAnalyzeResponse(payload: unknown): AnalyzeResponse {
   const assessment = buildLegacyAssessment(result);
   requireContract(result.assessment == null || sameAssessment(result.assessment, assessment));
   return { ...result, assessment };
+}
+
+/**
+ * The same check, for a request that said what its file holds.
+ *
+ * An API older than that field ignores it, measures the file as a plot and says
+ * nothing, so a missing mode means "plot" and not "as requested".
+ */
+export function parseAnalyzeResponseFor(inputMode: InputMode, payload: unknown): AnalyzeResponse {
+  const result = parseAnalyzeResponse(payload);
+  requireContract((result.metadata.input_mode ?? 'plot') === inputMode);
+  return result;
 }

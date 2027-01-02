@@ -100,6 +100,9 @@ function find(node: unknown, predicate: (node: Node) => boolean): Node | undefin
   } else if (node && typeof node === 'object' && 'props' in node) {
     const element = node as Node;
     if (predicate(element)) return element;
+    // Everything the page imports is mocked to a string except the input-mode
+    // control, which is rendered for real so these tests still see its radios.
+    if (typeof element.type === 'function') return find(element.type(element.props), predicate);
     return find(element.props.children, predicate);
   }
   return undefined;
