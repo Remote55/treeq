@@ -105,17 +105,26 @@ export async function middleware(request: NextRequest) {
   const isProtected = isProtectedDashboardRoute(pathname);
   const isAuthPage = pathname.startsWith('/login') || pathname.startsWith('/signup');
 
+  // A redirect is a new response, so whatever the refresh above asked the
+  // browser to store has to be copied onto it. Supabase has already spent the
+  // old refresh token by now; drop the new one and the next click is signed out.
+  const redirectTo = (target: URL) => {
+    const redirect = NextResponse.redirect(target);
+    response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
+    return redirect;
+  };
+
   if (isProtected && !user) {
     const redirectUrl = url.clone();
     redirectUrl.pathname = '/login';
     redirectUrl.searchParams.set('redirect', url.pathname);
-    return NextResponse.redirect(redirectUrl);
+    return redirectTo(redirectUrl);
   }
 
   if (isAuthPage && user) {
     const redirectUrl = url.clone();
     redirectUrl.pathname = '/dashboard';
-    return NextResponse.redirect(redirectUrl);
+    return redirectTo(redirectUrl);
   }
 
   return response;
