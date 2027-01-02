@@ -77,30 +77,31 @@ class TestTheStemIsChosenNotTheGap:
         assert min(abs(dbh - 30.0), abs(dbh - 22.0)) < 1.0, f"{dbh:.1f} cm is neither stem"
         assert quality >= GATE
 
-    def test_an_ordinary_slice_is_fitted_on_exactly_the_points_it_always_was(self):
-        """Two published evidence files are derived from this function."""
+    def test_an_ordinary_slice_is_fitted_on_the_points_around_its_median(self):
         rng = np.random.default_rng(3)
         slice_xy = np.vstack([_arc(0.17, 90, degrees=200, seed=4), _scatter(1.6, 20, rng)])
         median = np.median(slice_xy, axis=0)
         near = slice_xy[np.hypot(*(slice_xy - median).T) < 1.0]
-        *_, radius, ratio = qsm._ransac_circle_fit(near, rng=np.random.default_rng(0))
+        assert 2 * len(near) >= len(slice_xy), "the premise: an ordinary slice"
+        circle, _ = qsm._fit_stem_circle(near, seed=0)
 
-        assert qsm.measure_dbh(_at_breast_height(slice_xy)) == (radius * 200.0, ratio)
+        assert qsm.measure_dbh(_at_breast_height(slice_xy))[0] == circle.radius * 200.0
 
     def test_a_trunk_wider_than_the_window_is_not_mistaken_for_two(self):
         """Its middle is empty too, so the median has few points near it.
 
         Cameroon trees 12 and 100 are like this, 180 and 153 cm across. They are
-        past what the fit can report and stay refused, with the reading they
-        always had, not a new one taken from one side of the trunk.
+        past what the fit can report, so they are refused, and the reading kept
+        beside the refusal is the one at the median.
         """
         rng = np.random.default_rng(9)
         trunk = np.vstack([_arc(1.1, 150, seed=10), _scatter(0.8, 9, rng)])
         near = trunk[np.hypot(*(trunk - np.median(trunk, axis=0)).T) < 1.0]
         assert 2 * len(near) < len(trunk), "the premise: the median looks like a gap"
-        *_, radius, _ = qsm._ransac_circle_fit(near, rng=np.random.default_rng(0))
+        circle, _ = qsm._fit_stem_circle(near, seed=0)
+        kept = min(circle.radius * 200.0, 120.0)
 
-        assert qsm.measure_dbh(_at_breast_height(trunk)) == (radius * 200.0, 0.0)
+        assert qsm.measure_dbh(_at_breast_height(trunk)) == (kept, 0.0)
 
     def test_tracking_starts_on_a_stem_when_two_share_the_segment(self):
         """The first slice has the same median, so it had the same gap."""
@@ -145,12 +146,73 @@ class TestThinSupportIsNotAGoodFit:
 
     @pytest.mark.parametrize(
         ("radius", "n", "degrees"),
-        [(0.06, 60, 360), (0.10, 20, 180), (0.15, 15, 180), (0.30, 12, 180), (0.15, 80, 120)],
+        [(0.06, 60, 360), (0.10, 20, 180), (0.15, 15, 180), (0.30, 12, 180), (0.15, 80, 135)],
     )
     def test_a_real_stem_seen_from_one_side_is_kept(self, radius, n, degrees):
         dbh, quality = qsm.measure_dbh(_at_breast_height(_arc(radius, n, degrees=degrees)))
         assert quality >= GATE
         assert dbh == pytest.approx(200 * radius, rel=0.10)
+
+    @pytest.mark.parametrize("noise", [0.005, 0.010])
+    @pytest.mark.parametrize("dbh", [30, 60, 100])
+    def test_an_arc_too_short_to_size_the_stem_is_refused(self, dbh, noise):
+        """80 degrees of a 60 cm stem used to pass every time, up to 14 cm out."""
+        for seed in range(10):
+            rng = np.random.default_rng([dbh, seed])
+            arc = _arc(dbh / 200, 150, degrees=80, seed=seed) + rng.normal(0, noise, (150, 2))
+            assert qsm.measure_dbh(_at_breast_height(arc), seed=seed)[1] == 0.0
+
+    def test_a_handful_of_points_that_fit_circles_of_every_size(self):
+        """A real slice from a forest plot, in mm. It was reported as 118.3 cm;
+        the labelled wood around it is about 36 cm across, and circles from 36 to
+        118 cm all hold at least eight of the nine points."""
+        points = [
+            (-20, 0), (-40, 0), (0, 0), (-150, -110), (-410, -120),
+            (30, 10), (130, -10), (70, 20), (10, 20),
+        ]  # fmt: skip
+        for seed in range(5):
+            assert qsm.measure_dbh(_at_breast_height(np.array(points) / 1000), seed=seed)[1] == 0.0
+
+    def test_points_that_leave_the_size_open_are_refused_for_that_alone(self):
+        """Enough of them, all the way round, and too rough to say how big."""
+        rng = np.random.default_rng(2)
+        angle = rng.uniform(0, 2 * math.pi, 14)
+        ring = (0.55 + rng.uniform(-0.019, 0.019, 14))[:, None] * np.column_stack(
+            [np.cos(angle), np.sin(angle)]
+        )
+        circle, reportable = qsm._fit_stem_circle(ring, seed=0)
+        assert reportable, "the premise: this slice passes"
+        with pytest.MonkeyPatch.context() as stricter:
+            stricter.setattr(qsm, "MAX_DBH_MARGIN_CM", 200 * circle.margin * 0.99)
+            assert not qsm._fit_stem_circle(ring, seed=0)[1]
+
+    @pytest.mark.parametrize("degrees", [360, 180, 130])
+    def test_a_stem_past_the_limit_is_refused_and_not_reported_at_the_limit(self, degrees):
+        """130 cm seen from one side used to come back as a good 119."""
+        for seed in range(5):
+            stem = _arc(0.65, 400, degrees=degrees, seed=seed)
+            assert qsm.measure_dbh(_at_breast_height(stem), seed=seed)[1] == 0.0
+
+    def test_twigs_inside_the_tolerance_do_not_pull_the_circle(self):
+        """Half a stem with a branch against it. Counting points, the circle
+        leaned out to catch the branch as well."""
+        errors = []
+        for seed in range(20):
+            rng = np.random.default_rng(seed)
+            stem = _arc(0.15, 200, degrees=170, seed=seed)
+            twig = _strip(0.25, 0.02, 25, rng) + np.array([0.0, -0.165])
+            dbh, quality = qsm.measure_dbh(
+                _at_breast_height(np.vstack([stem, twig])), seed=seed
+            )
+            assert quality >= GATE
+            errors.append(abs(dbh - 30.0))
+        assert max(errors) < 1.0
+
+    def test_map_coordinates_do_not_change_the_diameter(self):
+        stem = _arc(0.17, 60, degrees=200, seed=4)
+        here = qsm.measure_dbh(_at_breast_height(stem))
+        there = qsm.measure_dbh(_at_breast_height(stem + np.array([512_345.67, 1_678_901.23])))
+        assert there == pytest.approx(here, abs=1e-4)
 
     def test_the_run_v2_candidate_refuses_on_the_same_evidence(self):
         angle = np.linspace(0, 2 * math.pi, 6, endpoint=False)
