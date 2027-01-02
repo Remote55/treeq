@@ -9,15 +9,24 @@ address for every caller in the world.
 
 from __future__ import annotations
 
+import asyncio
+import io
+import json
+import tempfile
 import threading
+from pathlib import Path
 
+import anyio.to_thread
 import pytest
+from fastapi import HTTPException, UploadFile
 from fastapi.testclient import TestClient
 
 from app.core import demo_security
 from app.core.demo_security import DemoGuardMiddleware, client_key
 from app.main import app
 from app.services.analysis_slots import AnalysisSlots
+from app.services.pipeline_runner import PipelineError
+from app.services.segmented_cloud_store import SegmentedCloudStore
 
 ANALYZE = "/api/v1/upload/analyze"
 PLY = (
@@ -25,6 +34,10 @@ PLY = (
     b"property float x\nproperty float y\nproperty float z\n"
     b"end_header\n0 0 0\n"
 )
+LEGACY_RESULT = json.loads(
+    (Path(__file__).resolve().parents[3] / "contracts/fixtures/legacy-assessment-v1.json")
+    .read_text(encoding="utf-8")
+)["base_response"]
 
 
 def _scope(peer: str = "10.0.0.1", headers: list[tuple[bytes, bytes]] | None = None) -> dict:
@@ -121,6 +134,175 @@ class TestTheRouteRefusesWhenFull:
         assert first.status_code == 502
         assert fresh.in_flight == 0, "the failed run kept its slot"
         assert fresh.try_acquire(), "the route is now permanently one slot poorer"
+
+
+async def _wait_until(predicate):
+    loop = asyncio.get_running_loop()
+    ready = loop.create_future()
+
+    def poll():
+        if ready.done():
+            return
+        if predicate():
+            ready.set_result(None)
+        else:
+            loop.call_later(0.001, poll)
+
+    poll()
+    await asyncio.wait_for(ready, timeout=2)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("pipeline_fails", [False, True], ids=["success", "failure"])
+async def test_cancelled_request_keeps_worker_slot_and_files_until_worker_finishes(
+    monkeypatch, tmp_path, pipeline_fails,
+):
+    """A native task cancellation must not admit work beside the abandoned run."""
+    from app.api.v1 import upload
+    from app.services import analysis_slots
+
+    fresh = AnalysisSlots(1)
+    monkeypatch.setattr(analysis_slots, "slots", fresh)
+    monkeypatch.setattr(
+        upload.segmented_cloud_store, "store", SegmentedCloudStore(root=tmp_path),
+    )
+    started = threading.Event()
+    finish = threading.Event()
+    paths = {}
+
+    def blocked_pipeline(input_path, *, segmented_ply_out, species):
+        paths.update(input=input_path, cloud=segmented_ply_out)
+        segmented_ply_out.write_bytes(b"test-only-segmented-cloud")
+        started.set()
+        if not finish.wait(timeout=3):
+            raise AssertionError("test did not release the worker")
+        if pipeline_fails:
+            raise PipelineError(operator_detail="controlled test failure")
+        return LEGACY_RESULT
+
+    monkeypatch.setattr(upload, "run_pipeline", blocked_pipeline)
+    request = asyncio.create_task(upload.analyze_point_cloud(
+        file=UploadFile(filename="tree.ply", file=io.BytesIO(PLY)), species=None,
+    ))
+    try:
+        await _wait_until(started.is_set)
+        request.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await request
+
+        assert fresh.in_flight == 1, "cancellation returned a still-running worker's slot"
+        assert paths["input"].exists(), "cancellation removed input still owned by the worker"
+        assert paths["cloud"].exists(), "cancellation removed the worker's partial artifact"
+        with pytest.raises(HTTPException) as refused:
+            await upload.analyze_point_cloud(
+                file=UploadFile(filename="next.ply", file=io.BytesIO(PLY)), species=None,
+            )
+        assert refused.value.status_code == 503
+    finally:
+        finish.set()
+        if not request.done():
+            request.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await request
+        if paths:
+            await _wait_until(lambda: not paths["input"].exists())
+
+    await _wait_until(lambda: fresh.in_flight == 0)
+    assert not list(tmp_path.glob("*.part"))
+    assert fresh.try_acquire(), "the finished worker did not return its slot"
+    fresh.release()
+
+
+@pytest.mark.asyncio
+async def test_cancelled_request_before_thread_dispatch_returns_pending_slot(monkeypatch):
+    """Cancelling while the thread pool is full must neither leak nor run later."""
+    from app.api.v1 import upload
+    from app.services import analysis_slots
+
+    fresh = AnalysisSlots(1)
+    monkeypatch.setattr(analysis_slots, "slots", fresh)
+    pipeline_started = threading.Event()
+
+    def must_not_run(*args, **kwargs):
+        pipeline_started.set()
+        raise AssertionError("cancelled pending analysis reached the pipeline")
+
+    monkeypatch.setattr(upload, "run_pipeline", must_not_run)
+    limiter = anyio.to_thread.current_default_thread_limiter()
+    original_tokens = limiter.total_tokens
+    limiter.total_tokens = 1
+    upload_data = tempfile.SpooledTemporaryFile(max_size=1024)
+    upload_data.write(PLY)
+    upload_data.seek(0)
+    request = None
+    try:
+        async with limiter:
+            request = asyncio.create_task(upload.analyze_point_cloud(
+                file=UploadFile(filename="tree.ply", file=upload_data), species=None,
+            ))
+            await _wait_until(lambda: fresh.in_flight == 1)
+            request.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await request
+            assert fresh.in_flight == 0
+        assert not pipeline_started.is_set()
+        assert fresh.try_acquire()
+        fresh.release()
+    finally:
+        if request is not None and not request.done():
+            request.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await request
+        upload_data.close()
+        limiter.total_tokens = original_tokens
+
+
+@pytest.mark.asyncio
+async def test_cancelled_dispatch_cannot_start_late_after_its_slot_was_returned(monkeypatch):
+    """A dequeued callable may reach its thread after cancellation won the race."""
+    from app.api.v1 import upload
+    from app.services import analysis_slots
+
+    fresh = AnalysisSlots(1)
+    monkeypatch.setattr(analysis_slots, "slots", fresh)
+    dispatch_ready = asyncio.Event()
+    dispatched = []
+
+    async def paused_dispatch(worker):
+        dispatched.append(worker)
+        dispatch_ready.set()
+        await asyncio.Future()
+
+    monkeypatch.setattr(upload, "run_in_threadpool", paused_dispatch)
+
+    def late_pipeline(*args):
+        raise AssertionError("late dispatch reached the pipeline")
+
+    monkeypatch.setattr(upload, "_run_pipeline_on_bytes", late_pipeline)
+    upload_data = tempfile.SpooledTemporaryFile(max_size=1024)
+    upload_data.write(PLY)
+    upload_data.seek(0)
+    request = asyncio.create_task(upload.analyze_point_cloud(
+        file=UploadFile(filename="tree.ply", file=upload_data), species=None,
+    ))
+    try:
+        await asyncio.wait_for(dispatch_ready.wait(), timeout=2)
+        request.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await request
+        assert fresh.in_flight == 0
+        # The real admitted callable must refuse before it creates temporary
+        # files or invokes the pipeline; merely skipping a cancelled Future
+        # in the thread pool does not cover this dispatch race.
+        with pytest.raises(PipelineError):
+            dispatched[0]()
+        assert fresh.in_flight == 0
+    finally:
+        if not request.done():
+            request.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await request
+        upload_data.close()
 
 
 class TestWhoTheRateLimitCounts:

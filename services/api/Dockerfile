@@ -57,6 +57,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # source edit would rebuild the whole dependency tree on each commit. It was
 # `pip install -e .`, which additionally leaves an editable finder pointing at
 # /build, a path the runtime stage does not have.
+COPY contracts/python /build/contracts
+RUN pip install /build/contracts
 COPY services/api/pyproject.toml services/api/README.md ./
 RUN pip install --upgrade pip && \
     pip install .
@@ -98,6 +100,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 # libpq5, libgeos-c1v5 and libproj25 went with the database layer.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libgl1 \
+    libegl1 \
+    libusb-1.0-0 \
     libgomp1 \
     curl \
     && rm -rf /var/lib/apt/lists/*
@@ -110,6 +114,7 @@ WORKDIR /app
 # Copy installed packages from builder
 COPY --from=builder /usr/local/lib/python3.11/site-packages /usr/local/lib/python3.11/site-packages
 COPY --from=builder /usr/local/bin /usr/local/bin
+RUN python -c "import open3d; import treeq_contracts; print(open3d.__version__)"
 
 # API
 COPY --chown=app:app services/api/app/ ./app/

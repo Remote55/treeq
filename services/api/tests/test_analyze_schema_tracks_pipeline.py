@@ -18,7 +18,7 @@ from typing import get_args
 
 import pytest
 
-from app.schemas.analyze import AnalyzeExcludedSegment
+from app.schemas.analyze import AnalyzeExcludedSegment, AnalyzeTree
 
 PIPELINE_MAIN = (
     Path(__file__).resolve().parents[3] / "services" / "ml" / "pipeline" / "main.py"
@@ -87,3 +87,14 @@ def test_a_low_fit_quality_exclusion_deserialises():
         tree_id=7, stage="qsm", reason_code="QSM_LOW_FIT_QUALITY"
     )
     assert segment.reason_code == "QSM_LOW_FIT_QUALITY"
+
+
+@needs_pipeline
+def test_every_serialized_tree_field_has_an_explicit_api_definition():
+    source = ast.parse(PIPELINE_MAIN.read_text(encoding="utf-8"))
+    tree = next(node for node in source.body if isinstance(node, ast.ClassDef) and node.name == "TreeResult")
+    emitted = {
+        node.target.id for node in tree.body
+        if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name)
+    }
+    assert emitted <= AnalyzeTree.model_fields.keys()

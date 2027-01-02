@@ -17,15 +17,18 @@ TODO:
 
 import logging
 import tempfile
+import threading
 from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile
+from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from app.core.config import settings
 from app.schemas.analyze import AnalyzeResponse
 from app.services import analysis_slots, segmented_cloud_store, species_catalogue
+from app.services.legacy_assessment import build_legacy_assessment
 from app.services.pipeline_runner import PipelineError, redact_operator_detail, run_pipeline
 from app.services.upload_validation import read_upload_limited, validate_upload
 
@@ -48,11 +51,24 @@ def _run_pipeline_on_bytes(
         tmp_path = Path(tf.name)
     cloud_id, cloud_path = segmented_cloud_store.store.reserve()
     try:
-        result = run_pipeline(tmp_path, segmented_ply_out=cloud_path, species=species)
+        raw_result = run_pipeline(tmp_path, segmented_ply_out=cloud_path, species=species)
+        if isinstance(raw_result, dict):
+            # Reporting policy is derived here, never delegated to the producer.
+            raw_result = {key: value for key, value in raw_result.items() if key != "assessment"}
+        try:
+            result = AnalyzeResponse.model_validate(raw_result)
+            result.assessment = build_legacy_assessment(result)
+        except ValidationError as exc:
+            # Invalid producer data is a gateway failure, not input validation.
+            # Do not publish its artifact or expose raw values/operator paths.
+            raise PipelineError(
+                public_message="Analysis response was invalid.",
+                operator_detail=f"Analysis contract rejected {exc.error_count()} violation(s)",
+            ) from exc
         # commit returns None when the pipeline wrote nothing, and the response
         # then carries no id. A missing picture is reported as missing.
-        result["segmented_cloud_id"] = segmented_cloud_store.store.commit(cloud_id, cloud_path)
-        return result
+        result.segmented_cloud_id = segmented_cloud_store.store.commit(cloud_id, cloud_path)
+        return result.model_dump()
     except Exception:
         cloud_path.unlink(missing_ok=True)
         raise
@@ -66,8 +82,8 @@ async def analyze_point_cloud(
     species: str | None = Form(
         default=None,
         description=(
-            "Scientific name, if known. Halves the carbon error: the wood "
-            "density is otherwise assumed."
+            "Scientific name, if known. Selects the catalogue density estimate; "
+            "this is not density measured from the uploaded tree or a guaranteed error reduction."
         ),
     ),
 ) -> AnalyzeResponse:
@@ -102,20 +118,45 @@ async def analyze_point_cloud(
     # pipeline subprocesses at once, each with its own interpreter and cloud.
     # Refused rather than queued: the caller learns now instead of waiting
     # behind a multi-minute subprocess for something else to time out.
-    if not analysis_slots.slots.try_acquire():
-        logger.warning("analysis refused: all %d slots busy", analysis_slots.slots.limit)
+    admitted_slots = analysis_slots.slots
+    if not admitted_slots.try_acquire():
+        logger.warning("analysis refused: all %d slots busy", admitted_slots.limit)
         raise HTTPException(
             status_code=503,
             detail="Server is analysing other uploads. Try again shortly.",
             headers={"Retry-After": "30"},
         )
+    ownership_lock = threading.Lock()
+    worker_started = False
+    dispatch_cancelled = False
+
+    def run_admitted_analysis() -> dict[str, Any]:
+        nonlocal worker_started
+        with ownership_lock:
+            # Cancellation can race with dispatch after the thread pool has
+            # dequeued this callable. A released pending permit must not start
+            # work later, even if the callable still reaches a worker thread.
+            if dispatch_cancelled:
+                raise PipelineError(operator_detail="Analysis cancelled before worker start")
+            worker_started = True
+        try:
+            return _run_pipeline_on_bytes(data, ext, chosen)
+        finally:
+            # Native asyncio cancellation does not stop a running thread or
+            # its subprocess. The worker retains its permit through pipeline
+            # completion/timeout and temporary-file cleanup.
+            admitted_slots.release()
+
     try:
-        result = await run_in_threadpool(_run_pipeline_on_bytes, data, ext, chosen)
+        result = await run_in_threadpool(run_admitted_analysis)
     except PipelineError as exc:
         logger.error("Pipeline execution failed: %s", redact_operator_detail(exc.operator_detail))
         raise HTTPException(status_code=502, detail=exc.public_message) from exc
     finally:
-        analysis_slots.slots.release()
+        with ownership_lock:
+            if not worker_started:
+                dispatch_cancelled = True
+                admitted_slots.release()
 
     return AnalyzeResponse(**result)
 
@@ -159,26 +200,12 @@ async def upload_las() -> dict[str, str]:
 
 @router.get("/species")
 async def list_species() -> dict[str, object]:
-    """The species this deployment can cost, for a picker.
+    """Return catalogue density estimates and their recorded verification flags.
 
-    Naming one replaces the assumed 600 kg/m³ with the table's value for that
-    species, and because Chave is close to linear in density that is the single
-    largest lever on the carbon figure — across these five rows it moves CO2e by
-    45% for the same tree.
-
-    Both verification flags are false on every row today, and callers should
-    read them that way:
-
-    - `coefficients_verified` — no species equation has been checked against the
-      paper it cites, so every tree is costed with Chave 2014 regardless.
-    - `density_verified` — the density itself has no cited source. Chave takes
-      basic density (oven-dry mass / green volume); the one row with evidence,
-      teak, matches the published air-dry figure at 12% moisture instead, which
-      is the larger number. So naming a species changes the answer, but not yet
-      on the strength of anything checked.
-
-    This docstring previously said naming a species "replaces an assumed wood
-    density with a measured one". Nothing here is measured.
+    The per-row flags distinguish equation verification from density-source
+    verification. A cited catalogue density is not a measurement from this tree
+    and does not establish its suitability for every site or growth form.
+    Unspecified species uses the pipeline's configured density assumption.
     """
     catalogue = species_catalogue.load_species()
     return {
@@ -194,7 +221,7 @@ async def list_species() -> dict[str, object]:
             for item in sorted(catalogue.values(), key=lambda s: s.name_sci)
         ],
         "note": (
-            "ไม่ระบุชนิดได้ ระบบจะใช้ความหนาแน่นไม้เขตร้อนมาตรฐาน "
-            "ซึ่งเป็นแหล่งความคลาดเคลื่อนที่ใหญ่ที่สุดของค่าคาร์บอน"
+            "Catalogue densities are estimates, not measurements of the uploaded tree. "
+            "Read each source-verification flag; unspecified species uses a density assumption."
         ),
     }

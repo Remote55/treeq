@@ -6,18 +6,15 @@ from. The viewer needs that file to show the separation it computed; without it
 the browser keeps displaying the raw cloud it parsed on upload, and pressing
 "analyse" appears to do nothing to the picture.
 
-It is handed over as an id plus a fetch, not inline in the response. Two reasons:
-the async job record is polled repeatedly and re-sending megabytes of base64 on
-every poll would be wasteful, and an id is the shape that survives being moved
-to object storage when the API gets a permanent home.
-
-Deliberately in-process and deliberately temporary. Nothing here is durable
-state: a restart drops everything, and that is correct, because a cloud whose
-analysis result the caller no longer holds is of no use to anyone.
+Payloads and expiry records share a temporary directory across workers. A
+restart does not renew a file's lifetime. These are disposable artifacts, not
+a permanent research archive; the entry cap can evict files earlier than TTL.
 """
 
 from __future__ import annotations
 
+import json
+import math
 import os
 import re
 import secrets
@@ -39,6 +36,7 @@ DEFAULT_MAX_ENTRIES = 32
 class _Entry:
     path: Path
     created_at: float
+    expires_at: float
 
 
 class SegmentedCloudStore:
@@ -54,7 +52,7 @@ class SegmentedCloudStore:
         root: Path | None = None,
         ttl_seconds: float = DEFAULT_TTL_SECONDS,
         max_entries: int = DEFAULT_MAX_ENTRIES,
-        clock: object = time.monotonic,
+        clock: object = time.time,
     ) -> None:
         # A stable directory, not mkdtemp. uvicorn runs several workers - the
         # repo's own Dockerfile asks for two - and a random per-process root
@@ -65,6 +63,10 @@ class SegmentedCloudStore:
         self._root.mkdir(parents=True, exist_ok=True)
         self._ttl = float(ttl_seconds)
         self._max_entries = int(max_entries)
+        if not math.isfinite(self._ttl) or self._ttl <= 0:
+            raise ValueError("ttl_seconds must be positive and finite")
+        if self._max_entries < 1:
+            raise ValueError("max_entries must be positive")
         self._clock = clock
         self._entries: dict[str, _Entry] = {}
         self._lock = threading.Lock()
@@ -75,12 +77,10 @@ class SegmentedCloudStore:
 
     def put(self, data: bytes) -> str:
         """Store a PLY and return its id."""
-        cloud_id = secrets.token_urlsafe(24)
-        path = self._root / f"{cloud_id}.ply"
-        path.write_bytes(data)
-        with self._lock:
-            self._entries[cloud_id] = _Entry(path=path, created_at=self._now())
-            self._evict_locked()
+        cloud_id, path = self.reserve()
+        with path.open("xb") as payload:
+            payload.write(data)
+        self.commit(cloud_id, path)
         return cloud_id
 
     def reserve(self) -> tuple[str, Path]:
@@ -96,37 +96,58 @@ class SegmentedCloudStore:
     def commit(self, cloud_id: str, path: Path) -> str | None:
         """Publish a reserved id, or return None if the file was never written.
 
-        The rename is atomic on the same filesystem, so the file appears under
-        its final name complete or not at all - which is what lets `get` fall
-        back to the filesystem safely from another worker.
+        Publish the expiry record before the final payload name. Readers may
+        briefly see a record without bytes, but never serve untracked bytes.
+        The final rename is atomic on the same filesystem.
         """
+        if not _ID_PATTERN.fullmatch(cloud_id or ""):
+            raise ValueError("Invalid reserved cloud id")
+        expected = self._root / f"{cloud_id}.ply.part"
+        if path.resolve() != expected.resolve() or path.is_symlink():
+            raise ValueError("commit requires the reserved scratch path")
         if not path.exists() or path.stat().st_size == 0:
-            path.unlink(missing_ok=True)
+            self._remove_file(path)
             return None
         final = self._root / f"{cloud_id}.ply"
-        os.replace(path, final)
         with self._lock:
-            self._entries[cloud_id] = _Entry(path=final, created_at=self._now())
+            created_at = self._now()
+            expires_at = created_at + self._ttl
+            if not math.isfinite(created_at) or not math.isfinite(expires_at):
+                raise ValueError("Store clock must return a finite timestamp")
+            metadata = self._root / f"{cloud_id}.json"
+            pending_metadata = self._root / f"{cloud_id}.json.part"
+            try:
+                with pending_metadata.open("x", encoding="ascii") as record:
+                    json.dump({
+                        "version": 1,
+                        "created_at": created_at,
+                        "expires_at": expires_at,
+                    }, record, allow_nan=False)
+                os.replace(pending_metadata, metadata)
+                os.replace(path, final)
+            except OSError:
+                self._remove_file(pending_metadata)
+                self._remove_file(metadata)
+                raise
             self._evict_locked()
         return cloud_id
 
     def get(self, cloud_id: str) -> bytes | None:
         """Return the stored PLY, or None if unknown, expired or malformed.
 
-        Falls back to the filesystem when this process has no record of the id.
-        Another worker in the same deployment may have written it, and the id is
-        the filename, so the bytes are findable without shared memory. Expiry
-        stays best-effort per process; a file whose owner has not yet evicted it
-        is still served, which is the right trade for a caller holding a valid
-        id. Sharing a filesystem is the assumption here - across hosts this
-        needs object storage, and it will still answer 404 until it gets one.
+        Every read uses the persisted expiry, including another worker's files.
+        Legacy files without records fail closed; their age cannot be proven.
+        Shared filesystem access is required across workers, and TTL assumes
+        a functioning wall clock. This is not a distributed quota service.
         """
         if not _ID_PATTERN.match(cloud_id or ""):
             return None
         with self._lock:
             self._evict_locked()
             entry = self._entries.get(cloud_id)
-            path = entry.path if entry else self._root / f"{cloud_id}.ply"
+            if entry is None or entry.path.is_symlink():
+                return None
+            path = entry.path
         try:
             data = path.read_bytes()
         except OSError:
@@ -142,11 +163,32 @@ class SegmentedCloudStore:
         return float(clock())  # type: ignore[operator]
 
     def _evict_locked(self) -> None:
-        """Drop expired entries, then the oldest ones over the cap."""
+        """Reconcile disk records, expire files and enforce the local entry cap.
+
+        The scan includes other workers' completed publications. Concurrent
+        writers are not serialized between processes, so the cap is reconciled
+        on operations rather than claimed as a global admission reservation.
+        """
         now = self._now()
-        for cloud_id, entry in list(self._entries.items()):
-            if now - entry.created_at >= self._ttl:
+        self._entries.clear()
+        for metadata in self._root.glob("*.json"):
+            cloud_id = metadata.stem
+            if not _ID_PATTERN.fullmatch(cloud_id):
+                continue
+            entry = self._read_entry(cloud_id, metadata)
+            if entry is None:
+                self._discard_locked(cloud_id, _Entry(self._root / f"{cloud_id}.ply", 0, 0))
+            elif now >= entry.expires_at:
                 self._discard_locked(cloud_id, entry)
+            else:
+                self._entries[cloud_id] = entry
+
+        # New publishers create metadata first. A final PLY without a record
+        # therefore belongs to the old format or an interrupted/corrupt write.
+        for path in self._root.glob("*.ply"):
+            cloud_id = path.stem
+            if _ID_PATTERN.fullmatch(cloud_id) and not (self._root / f"{cloud_id}.json").exists():
+                self._remove_file(path)
 
         overflow = len(self._entries) - self._max_entries
         if overflow > 0:
@@ -154,9 +196,40 @@ class SegmentedCloudStore:
             for cloud_id, entry in oldest[:overflow]:
                 self._discard_locked(cloud_id, entry)
 
+    def _read_entry(self, cloud_id: str, metadata: Path) -> _Entry | None:
+        try:
+            if metadata.is_symlink():
+                return None
+            with metadata.open("r", encoding="ascii") as record:
+                text = record.read(1025)
+            if len(text) > 1024:
+                return None
+            values = json.loads(text)
+            if not isinstance(values, dict) or values.get("version") != 1:
+                return None
+            created_at, expires_at = values["created_at"], values["expires_at"]
+            if type(created_at) not in (int, float) or type(expires_at) not in (int, float):
+                return None
+            if not math.isfinite(created_at) or not math.isfinite(expires_at) or expires_at <= created_at:
+                return None
+            return _Entry(self._root / f"{cloud_id}.ply", created_at, expires_at)
+        except (OSError, ValueError, KeyError, UnicodeError, OverflowError):
+            return None
+
     def _discard_locked(self, cloud_id: str, entry: _Entry) -> None:
         self._entries.pop(cloud_id, None)
-        entry.path.unlink(missing_ok=True)
+        self._remove_file(entry.path)
+        self._remove_file(self._root / f"{cloud_id}.json")
+
+    @staticmethod
+    def _remove_file(path: Path) -> None:
+        try:
+            path.unlink(missing_ok=True)
+        except OSError:
+            # A different worker may still hold a Windows file handle. The
+            # record is refused now; later operations retry physical cleanup.
+            # One locked expired file must not break unrelated valid reads.
+            pass
 
 
 # One store per process. The analyse endpoint writes into it and the download

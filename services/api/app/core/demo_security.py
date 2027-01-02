@@ -8,13 +8,15 @@ import threading
 import time
 from collections import OrderedDict, deque
 
+from fastapi import HTTPException
 from fastapi.responses import JSONResponse
-from starlette.types import ASGIApp, Receive, Scope, Send
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.config import settings
 
 _PROTECTED_PATHS = {
     "/api/v1/upload/analyze",
+    "/api/v1/runs/analyze",
     "/api/v1/health/demo-ready",
 }
 # Paths whose last segment is an id, so they cannot be matched exactly. The
@@ -22,6 +24,8 @@ _PROTECTED_PATHS = {
 # behind the same token; without this an id would be a public download link.
 _PROTECTED_PREFIXES = ("/api/v1/upload/segmented/",)
 _UPLOAD_PATH = "/api/v1/upload/analyze"
+_RUN_V2_PATH = "/api/v1/runs/analyze"
+_RUN_V2_MULTIPART_OVERHEAD_BYTES = 128 * 1024
 
 
 def is_protected_path(path: str) -> bool:
@@ -145,6 +149,12 @@ class DemoGuardMiddleware:
             return
 
         path = scope.get("path", "")
+        if path == _RUN_V2_PATH and not (
+            settings.TREEQ_DEMO_MODE and settings.TREEQ_RUN_V2_ENABLED
+        ):
+            response = JSONResponse(status_code=404, content={"detail": "Not found"})
+            await response(scope, receive, send)
+            return
         if not is_protected_path(path):
             await self.app(scope, receive, send)
             return
@@ -166,7 +176,7 @@ class DemoGuardMiddleware:
         # runs a multi-minute subprocess. Analysis is unauthenticated either way,
         # so with the limit gone a single anonymous caller could hold the
         # instance indefinitely.
-        if scope.get("method") == "POST" and path == _UPLOAD_PATH:
+        if scope.get("method") == "POST" and path in {_UPLOAD_PATH, _RUN_V2_PATH}:
             if not self._allow_upload(client_key(scope)):
                 response = JSONResponse(
                     status_code=429,
@@ -174,5 +184,48 @@ class DemoGuardMiddleware:
                 )
                 await response(scope, receive, send)
                 return
+
+        if scope.get("method") == "POST" and path == _RUN_V2_PATH:
+            max_file_bytes = min(
+                settings.RUN_V2_MAX_UPLOAD_BYTES,
+                settings.MAX_UPLOAD_SIZE_BYTES,
+                settings.TREEQ_DEMO_MAX_UPLOAD_SIZE_BYTES,
+            )
+            max_body_bytes = max_file_bytes + _RUN_V2_MULTIPART_OVERHEAD_BYTES
+            content_lengths = [
+                value for key, value in scope.get("headers", []) if key.lower() == b"content-length"
+            ]
+            if len(content_lengths) > 1:
+                response = JSONResponse(status_code=400, content={"detail": "Invalid request size"})
+                await response(scope, receive, send)
+                return
+            if content_lengths:
+                raw_length = content_lengths[0].strip()
+                if not raw_length or not raw_length.isdigit():
+                    response = JSONResponse(
+                        status_code=400, content={"detail": "Invalid request size"}
+                    )
+                    await response(scope, receive, send)
+                    return
+                if len(raw_length) > 20 or int(raw_length) > max_body_bytes:
+                    response = JSONResponse(status_code=413, content={"detail": "Upload too large"})
+                    await response(scope, receive, send)
+                    return
+
+            received_bytes = 0
+
+            async def bounded_receive() -> Message:
+                nonlocal received_bytes
+                message = await receive()
+                if message.get("type") == "http.request":
+                    received_bytes += len(message.get("body", b""))
+                    if received_bytes > max_body_bytes:
+                        # HTTPException is handled by Starlette's exception layer
+                        # while FastAPI parses the multipart body.
+                        raise HTTPException(status_code=413, detail="Upload too large")
+                return message
+
+            await self.app(scope, bounded_receive, send)
+            return
 
         await self.app(scope, receive, send)

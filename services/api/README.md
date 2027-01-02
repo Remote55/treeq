@@ -117,6 +117,7 @@ source .venv/bin/activate   # macOS/Linux
 # .venv\Scripts\activate    # Windows
 
 # Install dependencies (editable mode)
+pip install -e ../../contracts/python
 pip install -e ".[dev]"
 
 # Copy env
