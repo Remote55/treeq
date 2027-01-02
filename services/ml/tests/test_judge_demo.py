@@ -78,12 +78,18 @@ def clean_repo_state(monkeypatch):
 def init_clean_runner_repo(tmp_path: Path) -> Path:
     repo_root = tmp_path / "repo"
     ml_root = repo_root / "services" / "ml"
-    shutil.copytree(
-        REPO_ROOT / "services" / "ml" / "pipeline",
-        ml_root / "pipeline",
-        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
-    )
-    shutil.copytree(REPO_ROOT / "services" / "ml" / "data", ml_root / "data")
+    # Tracked files only. Copying data/ whole took the downloaded cohorts with
+    # it and committed them, which left 17 GB behind on every run.
+    tracked = subprocess.run(
+        ["git", "ls-files", "-z", "--", "services/ml/pipeline", "services/ml/data"],
+        cwd=REPO_ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.split("\0")
+    for relative in filter(None, tracked):
+        (repo_root / relative).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(REPO_ROOT / relative, repo_root / relative)
     scripts = ml_root / "scripts"
     scripts.mkdir()
     shutil.copy2(
@@ -269,6 +275,7 @@ def test_judge_demo_uses_commit_snapshot_during_transient_data_edit(tmp_path, mo
     #
     #   3798.38  teak's wood density was air-dry, and Chave takes basic
     #   3803.60  three trees are found as three, not as five with two discarded
+    #   3799.27  the DBH circle is the closest one, not a RANSAC consensus
     #
     # 4729.06 until the allometric coefficient gate landed. run_judge_demo
     # passes default_species="Tectona grandis", and teak's equation has never
@@ -283,12 +290,8 @@ def test_judge_demo_uses_commit_snapshot_during_transient_data_edit(tmp_path, mo
     # two. The row now carries 525 and every teak costed by this pipeline fell
     # 20%. See docs/ml/WOOD_DENSITY_PROVENANCE.md.
     #
-    # The published artifacts under apps/web/public/demo still record 4729.06.
-    # That is not wrong - it is what the pipeline produced at that commit, and
-    # it still verifies against its own manifest - but it is no longer what this
-    # code produces. Regenerating them is a deliberate act on hash-verified
-    # evidence and is tracked separately.
-    assert candidate["result"]["total_co2eq_kg"] == 3803.6
+    # The published artifacts under apps/web/public/demo record the same total.
+    assert candidate["result"]["total_co2eq_kg"] == 3799.27
     assert species_path.read_bytes() == original_species
     assert loaded_roots and loaded_roots[0] != ml_root
     assert not loaded_roots[0].exists()
