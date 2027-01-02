@@ -319,6 +319,79 @@ def measure_height(points: np.ndarray) -> float:
     return float(points[:, 2].max())
 
 
+@dataclass(frozen=True)
+class DbhCandidate:
+    """Unclipped horizontal-circle candidate, without a reporting verdict."""
+
+    dbh_cm: float | None
+    fit_quality: float | None
+    center_xy_m: tuple[float, float] | None
+    residual_median_m: float | None
+    slice_indices: np.ndarray
+    reason: str | None
+
+
+def measure_dbh_candidate(
+    wood_points: np.ndarray,
+    *,
+    datum_m: float,
+    target_height_m: float = 1.3,
+    slice_thickness_m: float = 0.3,
+    max_radius_m: float = 2.0,
+    n_iterations: int = 200,
+    inlier_tolerance_m: float = 0.02,
+    seed: int = 0,
+) -> DbhCandidate:
+    """Fit the declared breast-height slice; bounds are numerical search policy.
+
+    Unlike measure_dbh, this does not clip or choose a spatial cluster. Its
+    caller must judge morphology, applicability and reporting/QC separately.
+    Slice indices address wood_points, not the original uploaded file.
+    """
+    if wood_points.ndim != 2 or wood_points.shape[1] != 3 or not np.isfinite(wood_points).all():
+        raise ValueError("Expected finite (N, 3) wood points")
+    if any(not math.isfinite(v) for v in (datum_m, target_height_m, slice_thickness_m,
+                                        max_radius_m, inlier_tolerance_m)):
+        raise ValueError("Nonfinite fitting parameter")
+    if target_height_m <= 0 or slice_thickness_m <= 0 or max_radius_m < 0.01 or inlier_tolerance_m <= 0:
+        raise ValueError("Invalid fitting parameter")
+    if isinstance(n_iterations, bool) or not isinstance(n_iterations, int) or not 1 <= n_iterations <= 10000:
+        raise ValueError("Invalid fitting iteration budget")
+    if isinstance(seed, bool) or not isinstance(seed, int) or not 0 <= seed <= 9007199254740991:
+        raise ValueError("Invalid fitting seed")
+    with np.errstate(over="ignore", invalid="ignore"):
+        heights = wood_points[:, 2] - datum_m
+    indices = np.flatnonzero(np.abs(heights - target_height_m) <= slice_thickness_m / 2)
+    indices.setflags(write=False)
+
+    def unavailable(reason: str) -> DbhCandidate:
+        return DbhCandidate(None, None, None, None, indices, reason)
+
+    if not np.isfinite(heights).all():
+        return unavailable("NUMERIC_RANGE_UNSUPPORTED")
+    if len(indices) < 5:
+        return unavailable("INSUFFICIENT_BREAST_HEIGHT_SUPPORT")
+    xy = wood_points[indices, :2]
+    # Remove XY offsets locally to keep algebraic refinement well conditioned.
+    origin = xy[0]
+    with np.errstate(over="ignore", invalid="ignore"):
+        centered = xy - origin
+    if not np.isfinite(centered).all() or np.max(np.abs(centered)) > 1e6:
+        return unavailable("NUMERIC_RANGE_UNSUPPORTED")
+    cx, cy, radius, quality = _ransac_circle_fit(
+        centered, n_iterations=n_iterations, inlier_tolerance=inlier_tolerance_m,
+        max_radius_m=max_radius_m, rng=np.random.default_rng(seed),
+    )
+    if not all(math.isfinite(v) for v in (cx, cy, radius, quality)) or radius <= 0:
+        return unavailable("NO_CIRCLE_MODEL")
+    residual = np.abs(np.hypot(centered[:, 0] - cx, centered[:, 1] - cy) - radius)
+    return DbhCandidate(
+        dbh_cm=float(200 * radius), fit_quality=float(quality),
+        center_xy_m=(float(cx + origin[0]), float(cy + origin[1])),
+        residual_median_m=float(np.median(residual)), slice_indices=indices, reason=None,
+    )
+
+
 def estimate_volume_taper(
     dbh_cm: float,
     height_m: float,

@@ -138,11 +138,13 @@ cd services/ml
 
 python -m venv .venv
 source .venv/bin/activate
+pip install -e ../../contracts/python
 pip install -e ".[dev,cpu]"
 ```
 
 ### Local (GPU)
 ```bash
+pip install -e ../../contracts/python
 pip install -e ".[dev,gpu]"
 # Make sure CUDA 11.8+ installed
 ```
@@ -150,6 +152,7 @@ pip install -e ".[dev,gpu]"
 ### Google Colab
 ```python
 # In notebook
+!pip install -e /content/treeq/contracts/python
 !pip install -e /content/treeq/services/ml[gpu]
 ```
 

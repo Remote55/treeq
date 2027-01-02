@@ -16,7 +16,9 @@ Reached by any upload that is one tree rather than a stand.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
+from numbers import Integral, Real
 from typing import Literal
 
 import numpy as np
@@ -29,6 +31,11 @@ GROUND_BIN_M = 0.05
 #: before its floor counts as ground rather than as a stray return.
 GROUND_MIN_SHARE = 0.0005
 GROUND_MIN_POINTS = 5
+# Allow about 64 bytes/bin (6.4 MB at this cap) for float64 edges, histogram
+# counts/cumulative counts, populated indices and temporary bin masks. Input
+# arrays and NumPy's point-dependent histogram scratch are additional, so this
+# only bounds the extent-driven allocation, not whole-process memory.
+MAX_GROUND_BINS = 100_000
 
 ExclusionReason = Literal["EMPTY_CLOUD", "WOOD_EMPTY", "QSM_INVALID", "QSM_LOW_FIT_QUALITY"]
 
@@ -76,14 +83,46 @@ def estimate_ground_datum(
     Taking the floor of the lowest *populated* bin keeps the accuracy and drops
     the brittleness: 0.837 cm clean, 0.839 cm with the ghost return, all 21
     still measured.
+
+    Invalid parameters, nonfinite heights and more than MAX_GROUND_BINS bins
+    are refused before allocating the histogram edges.
     """
+    if (
+        isinstance(bin_m, bool)
+        or not isinstance(bin_m, Real)
+        or not math.isfinite(bin_m)
+        or bin_m <= 0
+    ):
+        raise ValueError("bin_m must be a finite positive number")
+    bin_m = float(bin_m)
+    if not isinstance(min_share, Real) or not math.isfinite(min_share) or not 0 <= min_share <= 1:
+        raise ValueError("min_share must be finite and between 0 and 1")
+    if isinstance(min_points, bool) or not isinstance(min_points, Integral) or min_points < 1:
+        raise ValueError("min_points must be a positive integer")
+    z = np.asarray(z)
+    if z.ndim != 1:
+        raise ValueError(f"Expected a one-dimensional height array, got {z.shape}")
+    if z.dtype.kind not in "iuf" or not np.isfinite(z).all():
+        raise ValueError("Heights must be finite real numbers")
     if len(z) == 0:
         raise ValueError("cannot estimate a ground datum from an empty cloud")
     low, high = float(np.min(z)), float(np.max(z))
     if high - low < bin_m:
         return low
 
-    edges = np.arange(low, high + bin_m, bin_m)
+    stop = high + bin_m
+    edge_extent = (stop - low) / bin_m
+    if not math.isfinite(stop) or not math.isfinite(edge_extent):
+        raise ValueError("Ground histogram extent is not finite at this bin_m")
+    if stop <= high or low + bin_m <= low:
+        raise ValueError("bin_m cannot be represented at this height offset")
+    # np.arange uses ceil((stop - start) / step) edges; histogram bins are one
+    # fewer. Count exactly that padded range, including the final edge.
+    n_bins = math.ceil(edge_extent) - 1
+    if n_bins > MAX_GROUND_BINS:
+        raise ValueError(f"Ground histogram exceeds the {MAX_GROUND_BINS}-bin budget")
+
+    edges = np.arange(low, stop, bin_m)
     counts, _ = np.histogram(z, bins=edges)
     needed = max(min_points, int(min_share * len(z)))
     populated = np.nonzero(counts >= needed)[0]

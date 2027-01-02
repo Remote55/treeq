@@ -11,10 +11,12 @@ import csv
 import re
 import statistics as st
 from pathlib import Path
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
 
+from pipeline import single_tree
 from pipeline.single_tree import estimate_ground_datum, measure_single_tree
 
 ROOT = Path(__file__).resolve().parent.parent / "data" / "raw" / "zenodo_belgium"
@@ -95,6 +97,82 @@ class TestGroundDatum:
     def test_an_empty_cloud_is_refused_rather_than_guessed(self):
         with pytest.raises(ValueError):
             estimate_ground_datum(np.array([]))
+
+
+class TestGroundDatumAllocation:
+    @pytest.mark.parametrize(
+        "heights",
+        [[0.0, 100000.0], [-1e308, 1e308], [1e16, 1e16 + 2.0]],
+    )
+    def test_extreme_height_range_is_refused_before_edges(self, monkeypatch, heights):
+        z = np.array(heights)
+        allocation = Mock(side_effect=AssertionError("Histogram allocation reached"))
+        monkeypatch.setattr(single_tree.np, "arange", allocation)
+
+        with pytest.raises(ValueError, match=r"extent|budget|represent"):
+            estimate_ground_datum(z)
+
+        allocation.assert_not_called()
+
+    @pytest.mark.parametrize(
+        "options",
+        [
+            {"bin_m": 0.0}, {"bin_m": -0.05}, {"bin_m": np.nan},
+            {"bin_m": np.inf}, {"bin_m": 1e-308}, {"bin_m": True},
+            {"bin_m": None}, {"min_share": -0.1}, {"min_share": 1.1},
+            {"min_share": np.nan}, {"min_share": np.inf},
+            {"min_points": 0}, {"min_points": 1.5}, {"min_points": np.inf},
+        ],
+    )
+    def test_invalid_parameters_are_refused_before_edges(self, monkeypatch, options):
+        z = np.array([0.0, 1.0])
+        allocation = Mock(side_effect=AssertionError("Histogram allocation reached"))
+        monkeypatch.setattr(single_tree.np, "arange", allocation)
+
+        with pytest.raises(ValueError, match=r"bin_m|min_share|min_points|extent|budget"):
+            estimate_ground_datum(z, **options)
+
+        allocation.assert_not_called()
+
+    @pytest.mark.parametrize(
+        "heights",
+        [[0.0, np.nan], [0.0, np.inf], [0.0, -np.inf], [[0.0, 1.0]], ["a", "b"]],
+    )
+    def test_invalid_heights_are_refused_before_edges(self, monkeypatch, heights):
+        z = np.array(heights)
+        allocation = Mock(side_effect=AssertionError("Histogram allocation reached"))
+        monkeypatch.setattr(single_tree.np, "arange", allocation)
+
+        with pytest.raises(ValueError):
+            estimate_ground_datum(z)
+
+        allocation.assert_not_called()
+
+    def test_histogram_above_budget_is_refused_before_edges(self, monkeypatch):
+        z = np.array([0.0, 1.0])
+        monkeypatch.setattr(single_tree, "MAX_GROUND_BINS", 3, raising=False)
+        allocation = Mock(side_effect=AssertionError("Histogram allocation reached"))
+        monkeypatch.setattr(single_tree.np, "arange", allocation)
+
+        with pytest.raises(ValueError, match="budget"):
+            estimate_ground_datum(z, bin_m=0.25)
+
+        allocation.assert_not_called()
+
+    def test_histogram_at_budget_keeps_the_lowest_populated_bin(self, monkeypatch):
+        monkeypatch.setattr(single_tree, "MAX_GROUND_BINS", 4, raising=False)
+        z = np.array([0.0, 0.26, 0.27, 0.28, 0.29, 0.30, 1.0])
+
+        assert estimate_ground_datum(z, bin_m=0.25) == 0.26
+
+    def test_a_flat_cloud_keeps_its_minimum_without_edges(self, monkeypatch):
+        z = np.array([12.0, 12.01])
+        allocation = Mock(side_effect=AssertionError("Histogram allocation reached"))
+        monkeypatch.setattr(single_tree.np, "arange", allocation)
+
+        assert estimate_ground_datum(z) == 12.0
+
+        allocation.assert_not_called()
 
 
 @needs_data

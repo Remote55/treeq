@@ -43,21 +43,17 @@ CHAVE_2014_EXPONENT = 0.976
 # IPCC 2006 defaults (Vol 4, Ch 4, Table 4.4)
 DEFAULT_CARBON_FRACTION = 0.47
 DEFAULT_ROOT_TO_SHOOT_TROPICAL = 0.24
-# Used only when the species is unknown, which on the production path is always:
-# nothing supplies a species to process_points. It is a stand-in for a
-# measurement, and a tree costed with it carries that in its `source`.
+# Used when the caller supplies no known species. The API can select a
+# catalogue species; neither route measures the uploaded tree's wood density.
 #
 # This was 600, described as roughly the pantropical mean of the Global Wood
 # Density Database, with no citation. 570 is the mean basic density of the 428
 # tropical Asian species in Reyes et al. 1992 (SE 0.007), which is a sourced
-# number and the right continent for a Thai product. The same table gives 0.60
-# for tropical America and 0.50 for tropical Africa, so "pantropical" spans a
-# 20% range and picking the middle of it was costing about 5% on every tree.
+# number with a regional scope. The same table gives different regional means;
+# a sourced regional mean is not a measurement of an uploaded tree.
 #
 # It is a mean over species, not over a forest: it weights a rare ironwood the
 # same as a common softwood, and no plot here is a random draw from 428 species.
-# Against the Demol cohort, whose measured basic mean is 508, it still reads
-# 12% high, and those are temperate trees this figure does not claim to cover.
 DEFAULT_WOOD_DENSITY_TROPICAL = 570.0
 #: Reyes et al. 1992, table 2, tropical Asia. Kept beside the value so a reader
 #: can see the spread the single number is standing in for.
@@ -65,16 +61,10 @@ TROPICAL_ASIA_DENSITY_MEAN = 570.0
 TROPICAL_ASIA_DENSITY_SE = 7.0
 TROPICAL_ASIA_DENSITY_N_SPECIES = 428
 
-# Wood density is never measured by this pipeline, and Chave is close to linear
-# in it, so it passes almost undiminished into the carbon figure. These bounds
-# turn that into a stated range instead of a single confident number.
-#
-# Known species: within-species density varies with CV 5.1% in the Demol cohort
-# - remarkably steady across all five, 3.4% to 6.7% - so two sigma is ±10%.
-# Unknown species: the spread is *between* species, not within one. 400-800
-# spans the observed density of every species we have data for (Demol 397-632,
-# species_db 525-693) and matches the 0.4-0.8 classes that hold most of the 428
-# tropical Asian species in Reyes et al. 1992.
+# Wood density is not measured by this pipeline. These fixed bounds describe
+# sensitivity to assumed density, not a fitted predictive distribution.
+# The known-species spread and unknown-species interval do not establish a
+# confidence level, within-tree variation, or coverage for a new population.
 WOOD_DENSITY_SPREAD_KNOWN_SPECIES = 0.10
 DEFAULT_WOOD_DENSITY_RANGE = (400.0, 800.0)
 
@@ -121,31 +111,19 @@ def basic_density_from_air_dry(air_dry_kg_m3: float) -> float:
         raise ValueError(f"air-dry density must be positive and finite, got {air_dry_kg_m3}")
     return (REYES_1992_BASIC_INTERCEPT + REYES_1992_BASIC_SLOPE * air_dry_kg_m3 / 1000.0) * 1000.0
 
-# ⚠️ WHAT THIS RANGE IS NOT
-#
-# It propagates one input. It is not a confidence interval on the carbon figure,
-# and it should not be presented as one.
-#
-# Against the 65 Demol trees weighed after felling (true AGB = fresh mass ×
-# dry-matter content, which cross-checks against volume × density to within
-# -1.1% ± 2.4%), predicting from the trees' own taped DBH and height:
-#
-#   Chave at the 600 default, i.e. what we ship   MAPE 41.0%   bias +40.8%
-#   Chave at each tree's own measured density     MAPE 20.0%   bias +18.1%
-#
-# So roughly 21 points of that error is not knowing the wood, which this range
-# covers, and roughly 18 points remains with the density known, which it does
-# not. That residual is Chave used outside its domain: it is a pantropical model
-# and these are Belgian temperate trees. A ±33% range around a centre that is
-# 41% high covered 41 of 65 trees.
-#
-# The honest position is that the carbon figure has never been validated on a
-# tropical tree, because no destructive tropical cohort is in this repo. What is
-# measured here says the model is unbiased for neither this cohort nor,
-# necessarily, for Thailand - it says we do not know.
+# Scope of the reported sensitivity range.
+# Archived evidence: docs/evidence/cameroon_61/result.json and
+# docs/ml/CAMEROON_EVIDENCE_CHAIN.md. The harvested comparison concerns AGB,
+# including field-geometry and isolated-tree point-cloud routes. It does not
+# establish full plot performance or validate the assumed root/carbon factors.
+# The earlier Demol comparison at an assumed density of 600 is historical;
+# its error cannot describe today's default or an arbitrary uploaded tree.
 CARBON_VALIDATION_NOTE = (
-    "ยังไม่เคยตรวจสอบกับต้นไม้เขตร้อนที่โค่นชั่งจริง; "
-    "บนชุด Demol (เขตอบอุ่น) โมเดลให้ค่าสูงกว่าจริง 41%"
+    "An archived Cameroon harvested AGB comparison exists for isolated, leaf-stripped trees. "
+    "It does not validate the full plot pipeline, wood/leaf segmentation, performance in "
+    "Thailand, belowground biomass (BGB), or the carbon fraction. "
+    "Reported ranges describe density or method sensitivity, not a 95% confidence interval "
+    "or total prediction uncertainty."
 )
 
 # The DBH fed to every equation above reads low, and reads low one-sidedly.
@@ -256,12 +234,9 @@ class CarbonResult:
     co2eq_volume_route_kg: float | None = None
     #: |volume route - primary| / primary.
     #:
-    #: Two defensible models of the same tree, disagreeing. Measured across the
-    #: 65 reference trees the gap is 14.9% on average (median 14.7%, range
-    #: 12.7-19.3%), and it barely moves with the density assumption because both
-    #: models are linear-ish in it. Neither has ever been checked against a
-    #: tropical tree, so this is a fair sketch of how much is unsettled — more
-    #: informative than either number alone.
+    #: Disagreement between outputs sharing geometry and density inputs.
+    #: This is a model comparison, not independent validation or a calibrated
+    #: uncertainty measure. See CARBON_VALIDATION_NOTE for harvested AGB scope.
     method_disagreement: float | None = None
 
 
@@ -437,7 +412,7 @@ def calculate_carbon(
         height_m: Total height (m)
         species_sci: Scientific name (e.g., 'Tectona grandis'). If None or
                      not in DB, uses pantropical Chave 2014 model with
-                     default tropical hardwood density (0.60 g/cm³).
+                     the regional mean in DEFAULT_WOOD_DENSITY_TROPICAL.
         prefer_method: 'auto' | 'species_specific' | 'chave_pantropical'
         volume_m3: the tree's measured volume, if the geometry step produced
             one. Costs the tree a second way — volume x density — and reports
@@ -446,9 +421,8 @@ def calculate_carbon(
         forest_type: a key of pipeline.tver.FOREST_TYPES. Costs the tree with
             Thailand's official methodology instead of Chave — the equation for
             the forest it stands in, summing stem, branch and leaf. Opt-in and
-            never the default: T-VER has not been checked against a tree this
-            pipeline measured, and changing the number the product reports is a
-            decision with evidence attached.
+            never the default. The archived Cameroon AGB comparison does not
+            establish performance in Thailand or justify changing the default.
 
     Returns:
         CarbonResult with all values.
