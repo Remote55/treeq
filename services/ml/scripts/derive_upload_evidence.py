@@ -31,25 +31,21 @@ sys.path.insert(0, str(ML_ROOT))
 ARTEFACT = REPO_ROOT / "docs" / "evidence" / "upload_path" / "result.json"
 MAX_POINTS = 200_000
 MODES = ("single_tree", "plot")
+MEASURED = ("dbh_cm", "height_m", "volume_m3")
 
 
-def _measure(job: tuple[str, str, Any, float, float]) -> dict[str, Any]:
+def _measure(job: tuple[str, str, Any, dict[str, float]]) -> dict[str, Any]:
     from pipeline.main import process_points
 
-    cohort, tree_id, points, dbh_cm, height_m = job
-    row: dict[str, Any] = {
-        "cohort": cohort,
-        "tree_id": tree_id,
-        "gt_dbh_cm": dbh_cm,
-        "gt_height_m": height_m,
-    }
+    cohort, tree_id, points, truth = job
+    row: dict[str, Any] = {"cohort": cohort, "tree_id": tree_id, "truth": truth}
     for mode in MODES:
         trees = process_points(points, input_mode=mode).trees
-        row[mode] = [{"dbh_cm": float(t.dbh_cm), "height_m": float(t.height_m)} for t in trees]
+        row[mode] = [{name: float(getattr(t, name)) for name in MEASURED} for t in trees]
     return row
 
 
-def _jobs() -> list[tuple[str, str, Any, float, float]]:
+def _jobs() -> list[tuple[str, str, Any, dict[str, float]]]:
     from pipeline.cameroon_eval import load_cameroon_cohort
     from pipeline.demol_eval import load_demol_cohort
     from scripts.derive_cameroon_evidence import ARCHIVE, GROUND_TRUTH_CSV
@@ -64,7 +60,7 @@ def _jobs() -> list[tuple[str, str, Any, float, float]]:
         ),
     }
     return [
-        (name, str(t.tree_id), t.points, float(t.gt_dbh_cm), float(t.gt_height_m))
+        (name, str(t.tree_id), t.points, {m: float(getattr(t, f"gt_{m}")) for m in MEASURED})
         for name, trees in cohorts.items()
         for t in trees
     ]
@@ -72,17 +68,18 @@ def _jobs() -> list[tuple[str, str, Any, float, float]]:
 
 def _errors(rows: list[dict[str, Any]], mode: str) -> dict[str, Any]:
     """A file that came back as one tree is scored. Any other count is not."""
-    one = [(row, row[mode][0]) for row in rows if len(row[mode]) == 1]
-    dbh = [abs(found["dbh_cm"] - row["gt_dbh_cm"]) for row, found in one]
-    height = [abs(found["height_m"] - row["gt_height_m"]) for row, found in one]
+    one = [(row["truth"], row[mode][0]) for row in rows if len(row[mode]) == 1]
+    off = {m: [abs(found[m] - truth[m]) for truth, found in one] for m in MEASURED}
+    volume_pct = [100 * abs(f["volume_m3"] / t["volume_m3"] - 1) for t, f in one]
     return {
         "files": len(rows),
         "reported_as_one_tree": len(one),
         "reported_as_several": sum(len(row[mode]) > 1 for row in rows),
-        "dbh_mae_cm": round(statistics.fmean(dbh), 6),
-        "dbh_median_abs_cm": round(statistics.median(dbh), 6),
-        "dbh_worst_abs_cm": round(max(dbh), 6),
-        "height_mae_m": round(statistics.fmean(height), 6),
+        "dbh_mae_cm": round(statistics.fmean(off["dbh_cm"]), 6),
+        "dbh_median_abs_cm": round(statistics.median(off["dbh_cm"]), 6),
+        "dbh_worst_abs_cm": round(max(off["dbh_cm"]), 6),
+        "height_mae_m": round(statistics.fmean(off["height_m"]), 6),
+        "volume_mape_pct": round(statistics.fmean(volume_pct), 6),
     }
 
 
