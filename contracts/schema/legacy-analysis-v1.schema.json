@@ -1,0 +1,811 @@
+{
+  "$defs": {
+    "AnalyzeDiagnostics": {
+      "properties": {
+        "excluded_segments": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/AnalyzeExcludedSegment"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Excluded Segments"
+        }
+      },
+      "title": "AnalyzeDiagnostics",
+      "type": "object"
+    },
+    "AnalyzeExcludedSegment": {
+      "description": "A plot pipeline exclusion, not separate DBH/H quality gates.",
+      "properties": {
+        "reason_code": {
+          "enum": [
+            "WOOD_EMPTY",
+            "QSM_INVALID",
+            "QSM_LOW_FIT_QUALITY"
+          ],
+          "title": "Reason Code",
+          "type": "string"
+        },
+        "stage": {
+          "enum": [
+            "wood_leaf",
+            "qsm"
+          ],
+          "title": "Stage",
+          "type": "string"
+        },
+        "tree_id": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Tree Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "tree_id",
+        "stage",
+        "reason_code"
+      ],
+      "title": "AnalyzeExcludedSegment",
+      "type": "object"
+    },
+    "AnalyzeMetadata": {
+      "description": "Producer identity; no fabricated protocol, datum or original-byte hash.",
+      "properties": {
+        "algorithms": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Algorithms",
+          "type": "object"
+        },
+        "analysed_point_fraction": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Analysed Point Fraction"
+        },
+        "candidate_status": {
+          "title": "Candidate Status",
+          "type": "string"
+        },
+        "checkpoint_sha256": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 64,
+              "pattern": "^[0-9a-fA-F]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Checkpoint Sha256"
+        },
+        "evidence_status": {
+          "title": "Evidence Status",
+          "type": "string"
+        },
+        "git_commit": {
+          "title": "Git Commit",
+          "type": "string"
+        },
+        "git_dirty": {
+          "title": "Git Dirty",
+          "type": "boolean"
+        },
+        "input_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Input File"
+        },
+        "input_sha256": {
+          "maxLength": 64,
+          "minLength": 64,
+          "pattern": "^[0-9a-fA-F]{64}$",
+          "title": "Input Sha256",
+          "type": "string"
+        },
+        "n_input_points": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "N Input Points",
+          "type": "integer"
+        },
+        "n_source_points": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "N Source Points"
+        },
+        "pipeline_version": {
+          "title": "Pipeline Version",
+          "type": "string"
+        },
+        "status": {
+          "const": "ok",
+          "title": "Status",
+          "type": "string"
+        },
+        "wood_leaf_backend": {
+          "title": "Wood Leaf Backend",
+          "type": "string"
+        }
+      },
+      "required": [
+        "pipeline_version",
+        "git_commit",
+        "git_dirty",
+        "wood_leaf_backend",
+        "input_sha256",
+        "algorithms",
+        "evidence_status",
+        "candidate_status",
+        "n_input_points",
+        "status"
+      ],
+      "title": "AnalyzeMetadata",
+      "type": "object"
+    },
+    "AnalyzeSummary": {
+      "description": "Legacy reported totals; no implied primary pool or complete coverage.",
+      "properties": {
+        "detected_trees": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Detected Trees"
+        },
+        "excluded_trees": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Excluded Trees"
+        },
+        "measured_trees": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Measured Trees"
+        },
+        "total_carbon_kg": {
+          "minimum": 0,
+          "title": "Total Carbon Kg",
+          "type": "number"
+        },
+        "total_co2eq_high_kg": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Total Co2Eq High Kg"
+        },
+        "total_co2eq_kg": {
+          "minimum": 0,
+          "title": "Total Co2Eq Kg",
+          "type": "number"
+        },
+        "total_co2eq_low_kg": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Total Co2Eq Low Kg"
+        },
+        "total_trees": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Total Trees",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "total_trees",
+        "total_carbon_kg",
+        "total_co2eq_kg"
+      ],
+      "title": "AnalyzeSummary",
+      "type": "object"
+    },
+    "AnalyzeTree": {
+      "description": "Reported tree quantities; missing evidence stays unknown.",
+      "properties": {
+        "biomass_kg": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Biomass Kg"
+        },
+        "carbon_kg": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Carbon Kg"
+        },
+        "co2eq_high_kg": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Co2Eq High Kg"
+        },
+        "co2eq_kg": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Co2Eq Kg"
+        },
+        "co2eq_low_kg": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Co2Eq Low Kg"
+        },
+        "co2eq_volume_route_kg": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Co2Eq Volume Route Kg"
+        },
+        "crown_radius_m": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Crown Radius M"
+        },
+        "crown_resolved_fraction": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Crown Resolved Fraction"
+        },
+        "dbh_cm": {
+          "minimum": 0,
+          "title": "Dbh Cm",
+          "type": "number"
+        },
+        "dbh_fit_quality": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dbh Fit Quality"
+        },
+        "height_m": {
+          "minimum": 0,
+          "title": "Height M",
+          "type": "number"
+        },
+        "location": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Location",
+          "type": "object"
+        },
+        "method_disagreement": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Method Disagreement"
+        },
+        "point_count": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Point Count"
+        },
+        "species_confidence": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Species Confidence"
+        },
+        "species_sci": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Species Sci"
+        },
+        "tree_id": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Tree Id",
+          "type": "integer"
+        },
+        "uncertainty_basis": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Uncertainty Basis"
+        },
+        "volume_m3": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Volume M3"
+        },
+        "wood_leaf_iou": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Wood Leaf Iou"
+        }
+      },
+      "required": [
+        "tree_id",
+        "dbh_cm",
+        "height_m"
+      ],
+      "title": "AnalyzeTree",
+      "type": "object"
+    },
+    "LegacyAssessedEntity": {
+      "additionalProperties": false,
+      "properties": {
+        "quantities": {
+          "items": {
+            "$ref": "#/$defs/LegacyAssessmentQuantity"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "title": "Quantities",
+          "type": "array"
+        },
+        "tree_id": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Tree Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "tree_id",
+        "quantities"
+      ],
+      "title": "LegacyAssessedEntity",
+      "type": "object"
+    },
+    "LegacyAssessment": {
+      "additionalProperties": false,
+      "properties": {
+        "assessed_quantities": {
+          "items": {
+            "enum": [
+              "dbh",
+              "height",
+              "carbon_stock",
+              "co2_stock_mass"
+            ],
+            "type": "string"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "title": "Assessed Quantities",
+          "type": "array"
+        },
+        "completeness": {
+          "const": "refused",
+          "title": "Completeness",
+          "type": "string"
+        },
+        "entities": {
+          "items": {
+            "$ref": "#/$defs/LegacyAssessedEntity"
+          },
+          "title": "Entities",
+          "type": "array"
+        },
+        "execution": {
+          "const": "completed",
+          "title": "Execution",
+          "type": "string"
+        },
+        "legacy_exclusions": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/LegacyRecordedExclusion"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Legacy Exclusions"
+        },
+        "policy_version": {
+          "const": "legacy-reporting-policy.v1",
+          "title": "Policy Version",
+          "type": "string"
+        },
+        "primary_carbon_kg": {
+          "title": "Primary Carbon Kg",
+          "type": "null"
+        },
+        "primary_co2eq_kg": {
+          "title": "Primary Co2Eq Kg",
+          "type": "null"
+        },
+        "schema_version": {
+          "const": "treeq.legacy-assessment.v1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "status_origin": {
+          "const": "legacy_adapter",
+          "title": "Status Origin",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "policy_version",
+        "status_origin",
+        "execution",
+        "assessed_quantities",
+        "completeness",
+        "entities",
+        "legacy_exclusions",
+        "primary_carbon_kg",
+        "primary_co2eq_kg"
+      ],
+      "title": "LegacyAssessment",
+      "type": "object"
+    },
+    "LegacyAssessmentQuantity": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "enum": [
+            "dbh",
+            "height",
+            "carbon_stock",
+            "co2_stock_mass"
+          ],
+          "title": "Name",
+          "type": "string"
+        },
+        "reason_codes": {
+          "items": {
+            "enum": [
+              "LEGACY_PROTOCOL_CONTEXT_UNRECORDED",
+              "NOT_REPORTED_IN_LEGACY",
+              "NON_POSITIVE_LEGACY_MEASUREMENT"
+            ],
+            "type": "string"
+          },
+          "maxItems": 1,
+          "minItems": 1,
+          "title": "Reason Codes",
+          "type": "array"
+        },
+        "source_field": {
+          "enum": [
+            "dbh_cm",
+            "height_m",
+            "carbon_kg",
+            "co2eq_kg"
+          ],
+          "title": "Source Field",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "provisional",
+            "refused"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "unit": {
+          "enum": [
+            "cm",
+            "m",
+            "kg C",
+            "kg CO2e"
+          ],
+          "title": "Unit",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "name",
+        "unit",
+        "value",
+        "status",
+        "reason_codes",
+        "source_field"
+      ],
+      "title": "LegacyAssessmentQuantity",
+      "type": "object"
+    },
+    "LegacyRecordedExclusion": {
+      "additionalProperties": false,
+      "description": "A recorded segment exclusion, not invented independent quantity gates.",
+      "properties": {
+        "reason_code": {
+          "enum": [
+            "WOOD_EMPTY",
+            "QSM_INVALID",
+            "QSM_LOW_FIT_QUALITY"
+          ],
+          "title": "Reason Code",
+          "type": "string"
+        },
+        "stage": {
+          "enum": [
+            "wood_leaf",
+            "qsm"
+          ],
+          "title": "Stage",
+          "type": "string"
+        },
+        "tree_id": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Tree Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "tree_id",
+        "stage",
+        "reason_code"
+      ],
+      "title": "LegacyRecordedExclusion",
+      "type": "object"
+    }
+  },
+  "description": "POST /v1/upload/analyze response with legacy compatibility semantics.",
+  "properties": {
+    "assessment": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LegacyAssessment"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "diagnostics": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AnalyzeDiagnostics"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "metadata": {
+      "$ref": "#/$defs/AnalyzeMetadata"
+    },
+    "segmented_cloud_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Segmented Cloud Id"
+    },
+    "summary": {
+      "$ref": "#/$defs/AnalyzeSummary"
+    },
+    "trees": {
+      "items": {
+        "$ref": "#/$defs/AnalyzeTree"
+      },
+      "title": "Trees",
+      "type": "array"
+    }
+  },
+  "required": [
+    "metadata",
+    "summary",
+    "trees"
+  ],
+  "title": "AnalyzeResponse",
+  "type": "object"
+}

@@ -1,0 +1,992 @@
+{
+  "$defs": {
+    "Aggregate": {
+      "additionalProperties": false,
+      "properties": {
+        "aggregate_id": {
+          "pattern": "^[A-Za-z][A-Za-z0-9_.:-]{0,79}$",
+          "title": "Aggregate Id",
+          "type": "string"
+        },
+        "member_ids": {
+          "items": {
+            "pattern": "^[A-Za-z][A-Za-z0-9_.:-]{0,79}$",
+            "type": "string"
+          },
+          "maxItems": 9,
+          "minItems": 1,
+          "title": "Member Ids",
+          "type": "array"
+        },
+        "method": {
+          "$ref": "#/$defs/MethodRef"
+        },
+        "pool": {
+          "enum": [
+            "none",
+            "aboveground_biomass",
+            "belowground_biomass",
+            "aboveground_carbon",
+            "total_biomass_carbon"
+          ],
+          "title": "Pool",
+          "type": "string"
+        },
+        "unit": {
+          "enum": [
+            "cm",
+            "m",
+            "kg/m3",
+            "kg",
+            "kg C",
+            "kg CO2e"
+          ],
+          "title": "Unit",
+          "type": "string"
+        },
+        "value": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Value",
+          "type": "number"
+        }
+      },
+      "required": [
+        "aggregate_id",
+        "member_ids",
+        "value",
+        "unit",
+        "pool",
+        "method"
+      ],
+      "title": "Aggregate",
+      "type": "object"
+    },
+    "DatumDeclaration": {
+      "additionalProperties": false,
+      "properties": {
+        "estimator": {
+          "anyOf": [
+            {
+              "const": "lower-percentile.v1",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Estimator"
+        },
+        "source_reference": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Source Reference"
+        },
+        "source_z": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Source Z"
+        },
+        "strategy": {
+          "enum": [
+            "explicit",
+            "estimate"
+          ],
+          "title": "Strategy",
+          "type": "string"
+        }
+      },
+      "required": [
+        "strategy",
+        "source_z",
+        "source_reference",
+        "estimator"
+      ],
+      "title": "DatumDeclaration",
+      "type": "object"
+    },
+    "Diagnostic": {
+      "additionalProperties": false,
+      "properties": {
+        "missing_reason": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z][A-Z0-9_]{0,79}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Missing Reason"
+        },
+        "name": {
+          "pattern": "^[A-Za-z][A-Za-z0-9_.:-]{0,79}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Unit"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "name",
+        "value",
+        "unit",
+        "missing_reason"
+      ],
+      "title": "Diagnostic",
+      "type": "object"
+    },
+    "EffectiveLimits": {
+      "additionalProperties": false,
+      "properties": {
+        "max_analysed_points": {
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Max Analysed Points",
+          "type": "integer"
+        },
+        "max_source_points": {
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Max Source Points",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "max_source_points",
+        "max_analysed_points"
+      ],
+      "title": "EffectiveLimits",
+      "type": "object"
+    },
+    "InputDeclaration": {
+      "additionalProperties": false,
+      "properties": {
+        "acquisition": {
+          "enum": [
+            "tls",
+            "unknown"
+          ],
+          "title": "Acquisition",
+          "type": "string"
+        },
+        "axes": {
+          "const": "xyz_z_up",
+          "title": "Axes",
+          "type": "string"
+        },
+        "datum": {
+          "$ref": "#/$defs/DatumDeclaration"
+        },
+        "format": {
+          "const": "ply",
+          "title": "Format",
+          "type": "string"
+        },
+        "isolated_tree_declared": {
+          "title": "Isolated Tree Declared",
+          "type": "boolean"
+        },
+        "leaf_state": {
+          "enum": [
+            "leaf_on",
+            "leaf_off",
+            "unknown"
+          ],
+          "title": "Leaf State",
+          "type": "string"
+        },
+        "mode": {
+          "const": "isolated_tree",
+          "title": "Mode",
+          "type": "string"
+        },
+        "units": {
+          "enum": [
+            "m",
+            "cm"
+          ],
+          "title": "Units",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode",
+        "format",
+        "units",
+        "axes",
+        "isolated_tree_declared",
+        "acquisition",
+        "leaf_state",
+        "datum"
+      ],
+      "title": "InputDeclaration",
+      "type": "object"
+    },
+    "InputLineage": {
+      "additionalProperties": false,
+      "properties": {
+        "analysed_points": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Analysed Points",
+          "type": "integer"
+        },
+        "analysed_xyz_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Analysed Xyz Sha256",
+          "type": "string"
+        },
+        "effective_limits": {
+          "$ref": "#/$defs/EffectiveLimits"
+        },
+        "normalized_xyz_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Normalized Xyz Sha256",
+          "type": "string"
+        },
+        "original_file_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Original File Sha256",
+          "type": "string"
+        },
+        "parsed_points": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Parsed Points",
+          "type": "integer"
+        },
+        "rejected_points": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Rejected Points",
+          "type": "integer"
+        },
+        "sampling": {
+          "$ref": "#/$defs/Sampling"
+        },
+        "source_points": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Source Points",
+          "type": "integer"
+        },
+        "transform": {
+          "$ref": "#/$defs/Transform"
+        },
+        "transform_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Transform Digest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "original_file_sha256",
+        "source_points",
+        "parsed_points",
+        "rejected_points",
+        "analysed_points",
+        "normalized_xyz_sha256",
+        "analysed_xyz_sha256",
+        "transform",
+        "transform_digest",
+        "sampling",
+        "effective_limits"
+      ],
+      "title": "InputLineage",
+      "type": "object"
+    },
+    "MethodRef": {
+      "additionalProperties": false,
+      "properties": {
+        "method_id": {
+          "pattern": "^[A-Za-z][A-Za-z0-9_.:-]{0,79}$",
+          "title": "Method Id",
+          "type": "string"
+        },
+        "version": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "method_id",
+        "version"
+      ],
+      "title": "MethodRef",
+      "type": "object"
+    },
+    "Quantity": {
+      "additionalProperties": false,
+      "properties": {
+        "assumptions": {
+          "items": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 50,
+          "title": "Assumptions",
+          "type": "array"
+        },
+        "dependencies": {
+          "items": {
+            "pattern": "^[A-Za-z][A-Za-z0-9_.:-]{0,79}$",
+            "type": "string"
+          },
+          "maxItems": 9,
+          "title": "Dependencies",
+          "type": "array"
+        },
+        "diagnostics": {
+          "items": {
+            "$ref": "#/$defs/Diagnostic"
+          },
+          "maxItems": 50,
+          "title": "Diagnostics",
+          "type": "array"
+        },
+        "method": {
+          "$ref": "#/$defs/MethodRef"
+        },
+        "name": {
+          "enum": [
+            "dbh",
+            "total_height",
+            "observed_vertical_extent",
+            "wood_density",
+            "agb",
+            "bgb",
+            "aboveground_carbon",
+            "total_biomass_carbon",
+            "co2eq_stock"
+          ],
+          "title": "Name",
+          "type": "string"
+        },
+        "pool": {
+          "enum": [
+            "none",
+            "aboveground_biomass",
+            "belowground_biomass",
+            "aboveground_carbon",
+            "total_biomass_carbon"
+          ],
+          "title": "Pool",
+          "type": "string"
+        },
+        "quantity_id": {
+          "pattern": "^[A-Za-z][A-Za-z0-9_.:-]{0,79}$",
+          "title": "Quantity Id",
+          "type": "string"
+        },
+        "reasons": {
+          "items": {
+            "$ref": "#/$defs/Reason"
+          },
+          "maxItems": 50,
+          "title": "Reasons",
+          "type": "array"
+        },
+        "source_refs": {
+          "items": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 50,
+          "minItems": 1,
+          "title": "Source Refs",
+          "type": "array"
+        },
+        "status": {
+          "enum": [
+            "accepted",
+            "provisional",
+            "refused",
+            "unsupported"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "unit": {
+          "enum": [
+            "cm",
+            "m",
+            "kg/m3",
+            "kg",
+            "kg C",
+            "kg CO2e"
+          ],
+          "title": "Unit",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "quantity_id",
+        "name",
+        "value",
+        "unit",
+        "pool",
+        "status",
+        "reasons",
+        "dependencies",
+        "method",
+        "source_refs",
+        "assumptions",
+        "diagnostics"
+      ],
+      "title": "Quantity",
+      "type": "object"
+    },
+    "Reason": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "pattern": "^[A-Z][A-Z0-9_]{0,79}$",
+          "title": "Code",
+          "type": "string"
+        },
+        "upstream_ids": {
+          "items": {
+            "pattern": "^[A-Za-z][A-Za-z0-9_.:-]{0,79}$",
+            "type": "string"
+          },
+          "maxItems": 9,
+          "title": "Upstream Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "code",
+        "upstream_ids"
+      ],
+      "title": "Reason",
+      "type": "object"
+    },
+    "RegistryIdentity": {
+      "additionalProperties": false,
+      "properties": {
+        "digest": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Digest"
+        },
+        "missing_reason": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z][A-Z0-9_]{0,79}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Missing Reason"
+        },
+        "registry_id": {
+          "pattern": "^[A-Za-z][A-Za-z0-9_.:-]{0,79}$",
+          "title": "Registry Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "registry_id",
+        "digest",
+        "missing_reason"
+      ],
+      "title": "RegistryIdentity",
+      "type": "object"
+    },
+    "RunRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "$ref": "#/$defs/InputDeclaration"
+        },
+        "protocol_version": {
+          "const": "treeq.isolated-tree.v1",
+          "title": "Protocol Version",
+          "type": "string"
+        },
+        "request_id": {
+          "pattern": "^[A-Za-z][A-Za-z0-9_.:-]{0,79}$",
+          "title": "Request Id",
+          "type": "string"
+        },
+        "requested_quantities": {
+          "items": {
+            "enum": [
+              "dbh",
+              "total_height",
+              "observed_vertical_extent",
+              "wood_density",
+              "agb",
+              "bgb",
+              "aboveground_carbon",
+              "total_biomass_carbon",
+              "co2eq_stock"
+            ],
+            "type": "string"
+          },
+          "maxItems": 9,
+          "minItems": 1,
+          "title": "Requested Quantities",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": "treeq.run-request.v2",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "protocol_version",
+        "request_id",
+        "input",
+        "requested_quantities"
+      ],
+      "title": "RunRequest",
+      "type": "object"
+    },
+    "RuntimeIdentity": {
+      "additionalProperties": false,
+      "properties": {
+        "code_dirty": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Code Dirty"
+        },
+        "code_reason": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z][A-Z0-9_]{0,79}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Code Reason"
+        },
+        "code_revision": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{40}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Code Revision"
+        },
+        "dirty_reason": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z][A-Z0-9_]{0,79}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Dirty Reason"
+        },
+        "environment_digest": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Environment Digest"
+        },
+        "environment_reason": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z][A-Z0-9_]{0,79}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Environment Reason"
+        },
+        "platform": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Platform",
+          "type": "string"
+        },
+        "source_digest": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Source Digest"
+        },
+        "source_reason": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z][A-Z0-9_]{0,79}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Source Reason"
+        }
+      },
+      "required": [
+        "code_revision",
+        "code_reason",
+        "code_dirty",
+        "dirty_reason",
+        "source_digest",
+        "source_reason",
+        "environment_digest",
+        "environment_reason",
+        "platform"
+      ],
+      "title": "RuntimeIdentity",
+      "type": "object"
+    },
+    "Sampling": {
+      "additionalProperties": false,
+      "properties": {
+        "method": {
+          "enum": [
+            "all",
+            "reservoir.v1"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Seed"
+        },
+        "source_indices_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Source Indices Sha256"
+        }
+      },
+      "required": [
+        "method",
+        "seed",
+        "source_indices_sha256"
+      ],
+      "title": "Sampling",
+      "type": "object"
+    },
+    "Transform": {
+      "additionalProperties": false,
+      "properties": {
+        "axes": {
+          "const": "xyz_z_up",
+          "title": "Axes",
+          "type": "string"
+        },
+        "source_units": {
+          "enum": [
+            "m",
+            "cm"
+          ],
+          "title": "Source Units",
+          "type": "string"
+        },
+        "target_units": {
+          "const": "m",
+          "title": "Target Units",
+          "type": "string"
+        },
+        "version": {
+          "const": "treeq.transform.v1",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "source_units",
+        "axes",
+        "target_units"
+      ],
+      "title": "Transform",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "aggregates": {
+      "items": {
+        "$ref": "#/$defs/Aggregate"
+      },
+      "maxItems": 9,
+      "title": "Aggregates",
+      "type": "array"
+    },
+    "completeness": {
+      "anyOf": [
+        {
+          "enum": [
+            "complete",
+            "partial",
+            "refused"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Completeness"
+    },
+    "execution": {
+      "enum": [
+        "completed",
+        "failed",
+        "interrupted"
+      ],
+      "title": "Execution",
+      "type": "string"
+    },
+    "execution_reason": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Z][A-Z0-9_]{0,79}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Execution Reason"
+    },
+    "finished_at_unix_ms": {
+      "maximum": 9007199254740991,
+      "minimum": 0,
+      "title": "Finished At Unix Ms",
+      "type": "integer"
+    },
+    "input_lineage": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/InputLineage"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "input_reason": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Z][A-Z0-9_]{0,79}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Input Reason"
+    },
+    "limitations": {
+      "items": {
+        "pattern": "^[A-Z][A-Z0-9_]{0,79}$",
+        "type": "string"
+      },
+      "maxItems": 100,
+      "title": "Limitations",
+      "type": "array"
+    },
+    "original_file_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Original File Sha256",
+      "type": "string"
+    },
+    "parent_run_id": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z][A-Za-z0-9_.:-]{0,79}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Parent Run Id"
+    },
+    "protocol_digest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Protocol Digest",
+      "type": "string"
+    },
+    "quantities": {
+      "items": {
+        "$ref": "#/$defs/Quantity"
+      },
+      "maxItems": 9,
+      "title": "Quantities",
+      "type": "array"
+    },
+    "registries": {
+      "items": {
+        "$ref": "#/$defs/RegistryIdentity"
+      },
+      "maxItems": 20,
+      "title": "Registries",
+      "type": "array"
+    },
+    "request": {
+      "$ref": "#/$defs/RunRequest"
+    },
+    "request_digest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Request Digest",
+      "type": "string"
+    },
+    "run_id": {
+      "pattern": "^[A-Za-z][A-Za-z0-9_.:-]{0,79}$",
+      "title": "Run Id",
+      "type": "string"
+    },
+    "runtime": {
+      "$ref": "#/$defs/RuntimeIdentity"
+    },
+    "schema_version": {
+      "const": "treeq.run-report.v2",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "started_at_unix_ms": {
+      "maximum": 9007199254740991,
+      "minimum": 0,
+      "title": "Started At Unix Ms",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "original_file_sha256",
+    "run_id",
+    "parent_run_id",
+    "request",
+    "request_digest",
+    "protocol_digest",
+    "runtime",
+    "registries",
+    "started_at_unix_ms",
+    "finished_at_unix_ms",
+    "execution",
+    "execution_reason",
+    "completeness",
+    "input_lineage",
+    "input_reason",
+    "quantities",
+    "aggregates",
+    "limitations"
+  ],
+  "title": "RunReport",
+  "type": "object"
+}
