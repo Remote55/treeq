@@ -1,0 +1,403 @@
+{
+  "schema_version": "treeq.handoff-checkpoint.v1",
+  "recorded_at": "2026-09-13T20:13:40.9160297+07:00",
+  "base_git_commit": "6ae2e4816afe80071d1b60f032d1677facfacee6",
+  "working_tree_uncommitted": true,
+  "purpose": "Software handoff checkpoint; not scientific accuracy evidence, not a raw test log, and not a full environment lock.",
+  "recorded_test_results": [
+    {
+      "scope": "web integrated",
+      "source": "root tool output",
+      "passed": 202,
+      "files": 15,
+      "duration_seconds": 4.05,
+      "started_local": "2026-09-13T10:07:38+07:00",
+      "browser_e2e": false
+    },
+    {
+      "scope": "API focused integration",
+      "source": "root tool output",
+      "passed": 156,
+      "duration_seconds": 0.73,
+      "ml_subprocess_mocked": true
+    },
+    {
+      "scope": "contract exporter",
+      "source": "root tool output",
+      "passed": 9,
+      "duration_seconds": 0.11,
+      "generated_stale_files": []
+    },
+    {
+      "scope": "API mypy",
+      "source": "root tool output",
+      "status": "passed",
+      "source_files": 27
+    },
+    {
+      "scope": "web TypeScript and ESLint",
+      "source": "root tool output",
+      "status": "passed"
+    },
+    {
+      "scope": "targeted API contract and exporter Ruff",
+      "source": "root tool output",
+      "status": "passed"
+    },
+    {
+      "scope": "ML allometric and scope-note targeted tests",
+      "source": "implementer report",
+      "passed": 29,
+      "duration_seconds": 0.06,
+      "rerun_by_root": false
+    }
+  ],
+  "handoff_checks": {
+    "local_documents": 7,
+    "local_links": 31,
+    "broken_links": [],
+    "git_diff_check": "passed",
+    "tracked_evidence_and_frozen_demo_diff_vs_HEAD": "unchanged",
+    "added_python_non_ascii_lines": 0,
+    "new_python_files_checked": 10,
+    "new_python_non_ascii_files": []
+  },
+  "not_run": [
+    "production build",
+    "browser E2E",
+    "Docker build",
+    "new GitHub Actions run on this patch",
+    "deployment or live smoke",
+    "full local ML suite",
+    "training",
+    "new scientific benchmark"
+  ],
+  "limitations": [
+    "Tests overlap; do not sum counts across suites or checkpoints.",
+    "Frozen evidence matches its archived revision, not these uncommitted pipeline edits.",
+    "File hashes identify the handoff sources; they do not validate model accuracy.",
+    "Generated contract subset plus shared fixtures does not prove universal Python/Zod equivalence."
+  ],
+  "file_hashes": [
+    {
+      "path": ".github/workflows/ci-api.yml",
+      "size_bytes": 7677,
+      "sha256": "78ec75cb7115c9837e12c8c0bc5853629a5906d7a7bbb1fdf0d5d22f10ae0457"
+    },
+    {
+      "path": ".github/workflows/ci-web.yml",
+      "size_bytes": 4808,
+      "sha256": "31c79e2e5015f0a707f4b693dcdd51bb0468c409586b0d9dd66ea933868713a9"
+    },
+    {
+      "path": "apps/web/src/app/(auth)/login/login-form.tsx",
+      "size_bytes": 6896,
+      "sha256": "56a0e86eef4651a5baf126cc2031507cc7fc7ada355d36a1e66bbc3ed56ee741"
+    },
+    {
+      "path": "apps/web/src/app/(auth)/login/login-redirect.test.tsx",
+      "size_bytes": 1994,
+      "sha256": "3ed11b8c0023bb133d09dcaeb8dbd6fa7e28ef29a2b623ae737a75a8ee12636e"
+    },
+    {
+      "path": "apps/web/src/app/(dashboard)/dashboard/viewer/page.lifecycle.test.tsx",
+      "size_bytes": 10299,
+      "sha256": "489c8f33ed145174d2d09ff6853e80ba18edd9b60dcd3fadcb3e12b42b4a7410"
+    },
+    {
+      "path": "apps/web/src/app/(dashboard)/dashboard/viewer/page.tsx",
+      "size_bytes": 29756,
+      "sha256": "fda0f22f1d1cd7a2421965eca320aae2878ce89fe9b1654b21d3863b064e141d"
+    },
+    {
+      "path": "apps/web/src/app/auth/callback/route.test.ts",
+      "size_bytes": 2580,
+      "sha256": "c1876beda92cabbbc3d9804d1b7f82a2cd5d333a9b806d0e1a3eff23362af8c0"
+    },
+    {
+      "path": "apps/web/src/app/auth/callback/route.ts",
+      "size_bytes": 1024,
+      "sha256": "9fe5e58044ad7a8cc2322e14fcdf3385a162dd7b4be27f64fd96e3e3a9e2751e"
+    },
+    {
+      "path": "apps/web/src/components/demo/demo-shell.tsx",
+      "size_bytes": 24673,
+      "sha256": "da589ae67033cc25bd505eeb595f710aa1eb99bd5187ba14838ded9dbb8e4e42"
+    },
+    {
+      "path": "apps/web/src/components/demo/legacy-assessment-notice.test.tsx",
+      "size_bytes": 3382,
+      "sha256": "2e5eb906b48f2ff8ad9686676f83dd282760abc881f115489c3c095899d3ebb9"
+    },
+    {
+      "path": "apps/web/src/components/demo/legacy-assessment-notice.tsx",
+      "size_bytes": 1907,
+      "sha256": "bc89d94bf0bc9eee62fe99210beca679af93fd186aa86b4ee1a5739f004f2635"
+    },
+    {
+      "path": "apps/web/src/components/demo/result-rail.test.tsx",
+      "size_bytes": 6571,
+      "sha256": "f0d04797cbc3dfe124f7b67d9fbb25b1b8ff187d03453702c62f243f3f9ef09f"
+    },
+    {
+      "path": "apps/web/src/components/demo/result-rail.tsx",
+      "size_bytes": 7561,
+      "sha256": "7099d4238124876d10a7691db467dd4308fe4acbd23dd7a9c3b12e9c07188b51"
+    },
+    {
+      "path": "apps/web/src/components/demo/tree-result-table.test.tsx",
+      "size_bytes": 10279,
+      "sha256": "23ba4080c8644ada06613ab7b038c6116d05d44d90c13c6fbe3d5dfe793e3368"
+    },
+    {
+      "path": "apps/web/src/components/demo/tree-result-table.tsx",
+      "size_bytes": 8366,
+      "sha256": "8c8ec4653b9200b94c50e845fd7bddc84a89367eb092a70633a366f15d5ea720"
+    },
+    {
+      "path": "apps/web/src/components/viewer/viewer-stage.test.tsx",
+      "size_bytes": 2008,
+      "sha256": "213c0f8057e6362f7cec3ae428c3c6d0be856a95a98c90d16f639b449f193fb1"
+    },
+    {
+      "path": "apps/web/src/components/viewer/viewer-stage.tsx",
+      "size_bytes": 3089,
+      "sha256": "203efd207d11afb5bdd41baddbcea7b8d2cdba2563544a455a36635ef2ff187f"
+    },
+    {
+      "path": "apps/web/src/lib/analysis-contract.test.ts",
+      "size_bytes": 2831,
+      "sha256": "b36b2e50caa0e1f17c1dbe6f6b5e18f652a0ed99d47ca6b4602cb97c641e32f4"
+    },
+    {
+      "path": "apps/web/src/lib/analysis-contract.ts",
+      "size_bytes": 2928,
+      "sha256": "2791b6862774846b6be556631a40f60e28ef83ae5107161a64d08c670d876339"
+    },
+    {
+      "path": "apps/web/src/lib/api.test.ts",
+      "size_bytes": 13646,
+      "sha256": "0d9ecb4f9a136dbc54d92ecd6a05a90bb6cad11747a89f894a444bcc899eff52"
+    },
+    {
+      "path": "apps/web/src/lib/api.ts",
+      "size_bytes": 11988,
+      "sha256": "fc52d3c391cc52f777a18e4e6006af974b202c53421804b47780b4f81fedd97a"
+    },
+    {
+      "path": "apps/web/src/lib/demo-api.test.ts",
+      "size_bytes": 5325,
+      "sha256": "7188ecbedb5bbd1961ac230d967b0232170e357b22d45a1122e805ed14a862ce"
+    },
+    {
+      "path": "apps/web/src/lib/demo-api.ts",
+      "size_bytes": 4654,
+      "sha256": "6890d3c8a7b9fb89a99f5e52772b09da3f03f418bec2cb602e779bad4410bc09"
+    },
+    {
+      "path": "apps/web/src/lib/evidence.test.ts",
+      "size_bytes": 1020,
+      "sha256": "a263841dddd3913df63efc692f8232870560e22f4c21d66c42064db4773c1c4b"
+    },
+    {
+      "path": "apps/web/src/lib/frozen-demo.ts",
+      "size_bytes": 12339,
+      "sha256": "a9528256cff52c84e034c631eb7ac30475cdae65695f5464b9493e0f660f3457"
+    },
+    {
+      "path": "apps/web/src/lib/generated/legacy-analysis-v1.ts",
+      "size_bytes": 6635,
+      "sha256": "72fcd133ce629eec902ec2da73f717f95aad1f26cd46450b2ef14a0b2e271dce"
+    },
+    {
+      "path": "apps/web/src/lib/legacy-assessment.test.ts",
+      "size_bytes": 3040,
+      "sha256": "eb9bb88e2880bf5887410bb77703a9d7dc60c9b981d6105601458dcfcef39739"
+    },
+    {
+      "path": "apps/web/src/lib/legacy-assessment.ts",
+      "size_bytes": 2893,
+      "sha256": "85f54da6f8868ee392f84611cc58ef24351155b651307085d6167f1da3ca23df"
+    },
+    {
+      "path": "apps/web/src/lib/ply-loader.test.ts",
+      "size_bytes": 18625,
+      "sha256": "c779fd05f6724b85280a7e1277fd3011f332012b888fc23e05cb0429a7d6eb92"
+    },
+    {
+      "path": "apps/web/src/lib/ply-loader.ts",
+      "size_bytes": 11801,
+      "sha256": "34d0413f6e211d1de08221897de0ff95de85b276fff4fc6b0c3e678211266ea5"
+    },
+    {
+      "path": "apps/web/src/lib/result-view-model.test.ts",
+      "size_bytes": 7129,
+      "sha256": "f4700c5f6fb0ce16c7d8d6c96143a9f54da2d112d305ad3ab9fec8a23dd170b3"
+    },
+    {
+      "path": "apps/web/src/lib/result-view-model.ts",
+      "size_bytes": 6664,
+      "sha256": "7fcdb6e3239a04d967b8c0d6a522955d6b805b8be4c23cd7fa283650e860b909"
+    },
+    {
+      "path": "apps/web/src/lib/safe-return-path.ts",
+      "size_bytes": 750,
+      "sha256": "f0da418f7f2d8ddd0bc85efb6c7032a96978e1daed945c388ad7ff9c9b06a5c1"
+    },
+    {
+      "path": "CLAUDE.md",
+      "size_bytes": 16090,
+      "sha256": "4e6fb5da70bfda0841b519f5b6e4e9807d2846df69e1e44e5841a487bf67ad9e"
+    },
+    {
+      "path": "contracts/fixtures/legacy-analysis-v1.json",
+      "size_bytes": 5921,
+      "sha256": "de95a78d75ba52267e67bcb63b36abb68fc94a54948efe303c56c87826bc5fec"
+    },
+    {
+      "path": "contracts/fixtures/legacy-assessment-v1.json",
+      "size_bytes": 8461,
+      "sha256": "f2a357aad13b0493c422a8b15a47f7a37173cffdf6ae636bfe1de6ec7a6c2a18"
+    },
+    {
+      "path": "contracts/README.md",
+      "size_bytes": 5378,
+      "sha256": "e6ec6376a50141a0178981a63471280a27949e8c2793b0a9d311379ea0f075b5"
+    },
+    {
+      "path": "contracts/schema/legacy-analysis-v1.schema.json",
+      "size_bytes": 18613,
+      "sha256": "5b384f3e66d7e802caaebfab95136d73e2db5aed7612a600fdf25f2684fefa27"
+    },
+    {
+      "path": "docs/audits/2026-09-13-m1-implementation-report.md",
+      "size_bytes": 12507,
+      "sha256": "7bc95a1a79eccf016f3524fb81dc479c8ce061e4cd76ba613d2e0db5d20b4599"
+    },
+    {
+      "path": "docs/handoffs/2026-09-13-claude-continuation.md",
+      "size_bytes": 26445,
+      "sha256": "64af6733b87d6425f3864d8066dafb265d011a78e8113c00165a5c2ce04ca4a6"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-09-11-treeq-m0-integrity.md",
+      "size_bytes": 11029,
+      "sha256": "31d3e36f04aedada627ceca2e1f87bc911b4cbcf31084d5ac0dc4148256cea93"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-09-12-treeq-m1a-contract.md",
+      "size_bytes": 4106,
+      "sha256": "5c73c9f51acd591d91b40591f178e0343f97b025bde3845c557c143469c32e70"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-09-12-treeq-m1b-legacy-assessment.md",
+      "size_bytes": 3799,
+      "sha256": "03b86ff3a5020fa339eb603e49c2efb32d4d947c651ef099270c77aba338b1f9"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-09-13-treeq-next-implementation.md",
+      "size_bytes": 42063,
+      "sha256": "5bda0b8d0777b1c50ae63ece2111bb639038b7472876a18bd33b16d58503a9c6"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-09-11-treeq-evidence-workbench-design.md",
+      "size_bytes": 78244,
+      "sha256": "516c9ac143395be3fa5b5f64a8b289b9f42cc17bad6cdb56abddbe867d9c87e9"
+    },
+    {
+      "path": "scripts/export_analysis_contract.py",
+      "size_bytes": 7750,
+      "sha256": "4567e2b14f0aa3009c415596ddc0eca624f7276aeaf9f1e6b13d04df19338087"
+    },
+    {
+      "path": "scripts/tests/test_export_analysis_contract.py",
+      "size_bytes": 943,
+      "sha256": "a2bc7b531a86884e86a06f73c3359af870346f0533b88ceb56b03f1ac6be5049"
+    },
+    {
+      "path": "services/api/app/api/v1/upload.py",
+      "size_bytes": 9017,
+      "sha256": "d20615a2c104c6095424697054f47e1cee368af86a6fb63627dfaa924e0f2a91"
+    },
+    {
+      "path": "services/api/app/schemas/analyze.py",
+      "size_bytes": 7794,
+      "sha256": "812404caddbbe6919eebe4ee47382be872b685afefc758ab235e3282530d9a4e"
+    },
+    {
+      "path": "services/api/app/schemas/legacy_assessment.py",
+      "size_bytes": 5611,
+      "sha256": "d7fa6c4bc81adad36056b1530c9084a1ead4916ec67467f70d2a2278cae12d3b"
+    },
+    {
+      "path": "services/api/app/schemas/primitives.py",
+      "size_bytes": 666,
+      "sha256": "bbd42bf7d706cd460a8961d11222e2003a79bdb3b3232a69c3dc5c70b9622d4b"
+    },
+    {
+      "path": "services/api/app/services/legacy_assessment.py",
+      "size_bytes": 3120,
+      "sha256": "408be7fa55c728231ecd07efade2a8f6cea3bca87a5f3f4526e841aa4ad1e4ed"
+    },
+    {
+      "path": "services/api/app/services/segmented_cloud_store.py",
+      "size_bytes": 9793,
+      "sha256": "2122fdf6c390ad8653e3a1f3d3ff8e6ce73f5d10595b04691dccac57f018bfd3"
+    },
+    {
+      "path": "services/api/tests/test_analyze_schema_tracks_pipeline.py",
+      "size_bytes": 3990,
+      "sha256": "b26d39a3857fe5f1cc07e10b3dad500a93cc503cdb51ddc2f6c1b809c184cd9b"
+    },
+    {
+      "path": "services/api/tests/test_legacy_analysis_contract.py",
+      "size_bytes": 4125,
+      "sha256": "fdbf17fe3631364b0d4e4891eb50450bd0b172b96f2b5761000bb46a6fd866e6"
+    },
+    {
+      "path": "services/api/tests/test_legacy_assessment.py",
+      "size_bytes": 6407,
+      "sha256": "b6201814a7fb11df9873878d7f4642dec5f22bb2488c2c40e9b59a1b08337c1a"
+    },
+    {
+      "path": "services/api/tests/test_segmented_cloud_store.py",
+      "size_bytes": 7564,
+      "sha256": "0cd0f768da245ef9c0a1c74d5e5ca1104dee13e0fae7c0b64eda8d619f4a77c1"
+    },
+    {
+      "path": "services/api/tests/test_species_selection.py",
+      "size_bytes": 7419,
+      "sha256": "2db7bd08d49a7ecedab17a8c220ffbe5f727c331b8c4af28490ba238f399d497"
+    },
+    {
+      "path": "services/ml/pipeline/allometric.py",
+      "size_bytes": 35865,
+      "sha256": "3c33e3021366d0a1c7ee467167e4f78384f39d239a8e595246da64134277d2a2"
+    },
+    {
+      "path": "services/ml/pipeline/canopy_height_model.py",
+      "size_bytes": 6369,
+      "sha256": "9f886b6b49f125d126173ed228aef5ac9e4f4b9d86246251b1d6cf6b545dd854"
+    },
+    {
+      "path": "services/ml/pipeline/single_tree.py",
+      "size_bytes": 9247,
+      "sha256": "a1ef6e3c1db4cdf1f7a0a8d32e5a75c7db9e38a805df56045b6882710f36298e"
+    },
+    {
+      "path": "services/ml/tests/test_canopy_height_model.py",
+      "size_bytes": 4081,
+      "sha256": "939414f57de03fdd6a67eb4ceed3a39d1da01f47e4776b84b823b767de888c0c"
+    },
+    {
+      "path": "services/ml/tests/test_carbon_validation_note.py",
+      "size_bytes": 1671,
+      "sha256": "5cf66819310e8969a601f7d96a74d78913f7a6a5b92e135d5a3c05ced4768de4"
+    },
+    {
+      "path": "services/ml/tests/test_single_tree.py",
+      "size_bytes": 11978,
+      "sha256": "080de3397829b492023105460cd6bffda6dcd2d6a6eb1dd5bc14bceae9f864e9"
+    }
+  ]
+}

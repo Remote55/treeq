@@ -1,0 +1,157 @@
+{
+  "schema_version": "treeq.s4-verification.v1",
+  "recorded_on_client_date": "2026-10-07",
+  "client_timezone": "Asia/Bangkok",
+  "base_git_commit": "6ae2e4816afe80071d1b60f032d1677facfacee6",
+  "branch": "fix/publish-the-tropical-cohort",
+  "working_tree_uncommitted": true,
+  "scope": "S4 source discovery and pre-multipart raw request body guard; not production or scientific accuracy evidence.",
+  "run_v2": {
+    "present": true,
+    "route": "POST /api/v1/runs/analyze",
+    "default_enabled": false,
+    "demo_mode_required": true,
+    "returns_bundle_inline": true,
+    "durable_owner_bound_retrieval": false,
+    "staging_removed_after_request": true
+  },
+  "test_results": [
+    {
+      "scope": "ML run CLI + isolated protocol + bounded reader, before raw-body guard",
+      "passed": 46,
+      "status": "passed in earlier root tool output",
+      "source": "root tool output from previous turn"
+    },
+    {
+      "scope": "API run v2 + owned process + public deployment limits, before raw-body guard",
+      "passed": 28,
+      "status": "passed in earlier root tool output; included tiny real CLI/API refusal bundle",
+      "source": "root tool output from previous turn"
+    },
+    {
+      "scope": "Guard-specific async tests after latest body-guard change",
+      "passed": 17,
+      "status": "passed outside the restricted sandbox",
+      "detail": "services/api tests/test_demo_security.py completed in 0.08 seconds."
+    },
+    {
+      "scope": "Focused API post-guard regression",
+      "passed": 45,
+      "files": 4,
+      "duration_seconds": 2.79,
+      "status": "passed outside the restricted sandbox",
+      "detail": "Includes test_demo_security.py, test_run_v2.py, test_owned_process.py and test_public_deployment_limits.py. Counts overlap with the 17 guard tests and earlier pre-guard 28 tests; do not sum."
+    },
+    {
+      "scope": "Current synchronous token unit test",
+      "passed": 1,
+      "status": "passed"
+    }
+  ],
+  "static_checks": [
+    {
+      "check": "Ruff check on demo_security.py and test_demo_security.py",
+      "status": "passed"
+    },
+    {
+      "check": "Ruff format check on demo_security.py and test_demo_security.py",
+      "status": "passed"
+    },
+    {
+      "check": "mypy app with MYPYPATH=D:\\Project_Carbon\\contracts\\python",
+      "status": "passed, 30 source files"
+    },
+    {
+      "check": "git diff --check",
+      "status": "passed; Windows LF/CRLF warnings only"
+    }
+  ],
+  "review": {
+    "method": "fresh read-only static review",
+    "verdict": "no blocking finding",
+    "low_priority_gap": "Streaming guard test uses synthetic downstream; add a real FastAPI multipart integration test to verify the final response boundary.",
+    "no_runtime_claim": true
+  },
+  "file_hashes": [
+    {
+      "path": "services/api/app/core/demo_security.py",
+      "size_bytes": 10131,
+      "sha256": "1b03c16f0a1349138680157f61b9739cba9854fe4fab6e4a89aa8c1770fa294d"
+    },
+    {
+      "path": "services/api/tests/test_demo_security.py",
+      "size_bytes": 8743,
+      "sha256": "6dcb07125c90cefec72d77a652e7c875384c858b5272a04d8989e6ef3adaf98b"
+    },
+    {
+      "path": "services/api/app/api/v1/runs.py",
+      "size_bytes": 1000,
+      "sha256": "e7289a272aebf7caa710764694631c77cbc80efad315903e370af170501fceb4"
+    },
+    {
+      "path": "services/api/app/services/run_v2.py",
+      "size_bytes": 5880,
+      "sha256": "09fa66b86798a2a1c9af02a067ed6a1d32b91e2f956dc04d9ad203e005b5fd42"
+    },
+    {
+      "path": "services/api/app/services/owned_process.py",
+      "size_bytes": 14215,
+      "sha256": "76c3dbe048162db7733587bff62eb0c82d93504ced3a5f89fca371bac5d63ea1"
+    },
+    {
+      "path": "services/api/tests/test_run_v2.py",
+      "size_bytes": 4841,
+      "sha256": "87dd34ae469261c726589edc8b33d5903b629efa3b37f2026fef956c1d20638a"
+    },
+    {
+      "path": "services/api/tests/test_owned_process.py",
+      "size_bytes": 11548,
+      "sha256": "cea5affa17df02cac92892f40d12483955267a01d2f8ea76252b6df6535c96b0"
+    },
+    {
+      "path": "services/api/tests/test_public_deployment_limits.py",
+      "size_bytes": 4745,
+      "sha256": "1fdf2d72901ea2ee8e21132eb3f43f00e621fa778ce15483944e13dc1faef99a"
+    },
+    {
+      "path": "services/ml/pipeline/run_cli.py",
+      "size_bytes": 5516,
+      "sha256": "2b731a6f52f47153582d4df40e720ff881d20f26c879c33791e87adfae337fff"
+    },
+    {
+      "path": "services/ml/tests/test_run_cli.py",
+      "size_bytes": 4059,
+      "sha256": "7fcf48c643de7dd02a48ac91e641ab441fccbe707524012822e7ea31ef9850ea"
+    },
+    {
+      "path": "contracts/python/treeq_contracts/bundle.py",
+      "size_bytes": 3778,
+      "sha256": "72311ec95c3ad90b06546ea6de5b9bca62b4ef87cfabb9f1f6d7492efc442086"
+    },
+    {
+      "path": "CLAUDE.md",
+      "size_bytes": 19491,
+      "sha256": "583a00ed445415eceb38d6d532bcaab50c13dfc51c6fb5b7ff03d18c8a2eeba3"
+    },
+    {
+      "path": "docs/handoffs/2026-10-07-claude-continuation.md",
+      "size_bytes": 20128,
+      "sha256": "e45b4b1835fd46e5f4df0e535df248e940957cef6a4c675bfba2df5d44ba8446"
+    },
+    {
+      "path": "docs/audits/2026-10-07-s3-implementation-report.md",
+      "size_bytes": 17444,
+      "sha256": "ddc6343bb924f85450bfadb8b474ff03a1bf007ea0403b1d0ad2363629eec29f"
+    },
+    {
+      "path": "docs/audits/2026-10-07-s4-status-and-guard.md",
+      "size_bytes": 8956,
+      "sha256": "797d36fa3df2721b5455adb8cd6b57b28002fc0a12aae45972be91d51df04afa"
+    },
+    {
+      "path": "docs/audits/2026-10-05-s3-ledger.md",
+      "size_bytes": 7578,
+      "sha256": "7bd5eb6f6d6ccf99fd951602f9730d0580bbd6fb890f31d7a35899aba7fd6626"
+    }
+  ]
+}

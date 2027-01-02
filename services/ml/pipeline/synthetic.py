@@ -8,7 +8,7 @@ requiring a 5GB NEON download. Useful for:
 
 NOT a substitute for real LiDAR — the geometry is parametric, not physically
 modelled. But the densities, dimensions, and structure (trunk vs canopy)
-are close enough that downstream algorithms (CSF, watershed, wood/leaf
+are close enough that downstream algorithms (ground, tree detection, wood/leaf
 separation, QSM) behave qualitatively the same as on real data.
 
 Usage:

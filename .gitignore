@@ -17,6 +17,7 @@ ENV/
 
 # Build outputs
 build/
+*.egg-info/
 dist/
 .next/
 out/

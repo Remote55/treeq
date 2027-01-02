@@ -1,0 +1,99 @@
+{
+  "description": "Synthetic software assessment cases, not tree measurements or accuracy evidence. All expected outputs are manually specified policy examples.",
+  "base_response": {
+    "metadata": {
+      "pipeline_version": "0.4.0",
+      "git_commit": "synthetic",
+      "git_dirty": true,
+      "wood_leaf_backend": "tlsep",
+      "input_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "algorithms": {"wood_leaf": "tlsep"},
+      "evidence_status": "baseline",
+      "candidate_status": "candidate_not_evaluated",
+      "n_input_points": 100,
+      "status": "ok"
+    },
+    "summary": {
+      "total_trees": 1,
+      "detected_trees": 2,
+      "measured_trees": 1,
+      "excluded_trees": 1,
+      "total_carbon_kg": 12,
+      "total_co2eq_kg": 44
+    },
+    "trees": [{
+      "tree_id": 1,
+      "dbh_cm": 30,
+      "height_m": 18,
+      "carbon_kg": 12,
+      "co2eq_kg": 44,
+      "point_count": 80
+    }],
+    "diagnostics": {"excluded_segments": [{
+      "tree_id": 2,
+      "stage": "qsm",
+      "reason_code": "QSM_LOW_FIT_QUALITY"
+    }]}
+  },
+  "base_assessment": {
+    "schema_version": "treeq.legacy-assessment.v1",
+    "policy_version": "legacy-reporting-policy.v1",
+    "status_origin": "legacy_adapter",
+    "execution": "completed",
+    "assessed_quantities": ["dbh", "height", "carbon_stock", "co2_stock_mass"],
+    "completeness": "refused",
+    "entities": [{
+      "tree_id": 1,
+      "quantities": [
+        {"name": "dbh", "unit": "cm", "value": 30, "status": "provisional", "reason_codes": ["LEGACY_PROTOCOL_CONTEXT_UNRECORDED"], "source_field": "dbh_cm"},
+        {"name": "height", "unit": "m", "value": 18, "status": "provisional", "reason_codes": ["LEGACY_PROTOCOL_CONTEXT_UNRECORDED"], "source_field": "height_m"},
+        {"name": "carbon_stock", "unit": "kg C", "value": 12, "status": "provisional", "reason_codes": ["LEGACY_PROTOCOL_CONTEXT_UNRECORDED"], "source_field": "carbon_kg"},
+        {"name": "co2_stock_mass", "unit": "kg CO2e", "value": 44, "status": "provisional", "reason_codes": ["LEGACY_PROTOCOL_CONTEXT_UNRECORDED"], "source_field": "co2eq_kg"}
+      ]
+    }],
+    "legacy_exclusions": [{"tree_id": 2, "stage": "qsm", "reason_code": "QSM_LOW_FIT_QUALITY"}],
+    "primary_carbon_kg": null,
+    "primary_co2eq_kg": null
+  },
+  "cases": [
+    {"name": "provisional only is refused for primary reporting", "set": {}, "expected_set": {}},
+    {"name": "real carbon zero remains a reported provisional value", "set": {"trees.0.carbon_kg": 0, "trees.0.co2eq_kg": 0, "summary.total_carbon_kg": 0, "summary.total_co2eq_kg": 0}, "expected_set": {"entities.0.quantities.2.value": 0, "entities.0.quantities.3.value": 0}},
+    {"name": "null carbon is not reported rather than fabricated zero", "set": {"trees.0.carbon_kg": null, "trees.0.co2eq_kg": null}, "expected_set": {"entities.0.quantities.2.value": null, "entities.0.quantities.2.status": "refused", "entities.0.quantities.2.reason_codes": ["NOT_REPORTED_IN_LEGACY"], "entities.0.quantities.3.value": null, "entities.0.quantities.3.status": "refused", "entities.0.quantities.3.reason_codes": ["NOT_REPORTED_IN_LEGACY"]}},
+    {"name": "absent carbon means the same unknown as null", "set": {}, "remove": ["trees.0.carbon_kg", "trees.0.co2eq_kg"], "expected_set": {"entities.0.quantities.2.value": null, "entities.0.quantities.2.status": "refused", "entities.0.quantities.2.reason_codes": ["NOT_REPORTED_IN_LEGACY"], "entities.0.quantities.3.value": null, "entities.0.quantities.3.status": "refused", "entities.0.quantities.3.reason_codes": ["NOT_REPORTED_IN_LEGACY"]}},
+    {"name": "zero DBH is refused without changing independently reported height", "set": {"trees.0.dbh_cm": 0}, "expected_set": {"entities.0.quantities.0.value": null, "entities.0.quantities.0.status": "refused", "entities.0.quantities.0.reason_codes": ["NON_POSITIVE_LEGACY_MEASUREMENT"]}},
+    {"name": "zero height is refused without changing independently reported DBH", "set": {"trees.0.height_m": 0}, "expected_set": {"entities.0.quantities.1.value": null, "entities.0.quantities.1.status": "refused", "entities.0.quantities.1.reason_codes": ["NON_POSITIVE_LEGACY_MEASUREMENT"]}},
+    {"name": "missing diagnostics does not invent exclusion identities", "set": {}, "remove": ["diagnostics"], "expected_set": {"legacy_exclusions": null}},
+    {"name": "missing exclusion list stays unknown", "set": {"diagnostics": {}}, "expected_set": {"legacy_exclusions": null}},
+    {"name": "null exclusion list stays unknown", "set": {"diagnostics.excluded_segments": null}, "expected_set": {"legacy_exclusions": null}},
+    {"name": "explicit empty exclusions stay an empty list", "set": {"summary.detected_trees": 1, "summary.excluded_trees": 0, "diagnostics.excluded_segments": []}, "expected_set": {"legacy_exclusions": []}},
+    {"name": "no reported trees never becomes complete or primary zero", "set": {"summary.total_trees": 0, "summary.detected_trees": 0, "summary.measured_trees": 0, "summary.excluded_trees": 0, "summary.total_carbon_kg": 0, "summary.total_co2eq_kg": 0, "trees": [], "diagnostics.excluded_segments": []}, "expected_set": {"entities": [], "legacy_exclusions": []}},
+    {"name": "fit quality one does not certify geometry", "set": {"trees.0.dbh_fit_quality": 1}, "expected_set": {}},
+    {"name": "baseline label does not establish accepted science", "set": {"metadata.evidence_status": "validated", "metadata.candidate_status": "promoted"}, "expected_set": {}},
+    {"name": "legacy aggregate is not promoted or reconstructed", "set": {"summary.total_carbon_kg": 9999, "summary.total_co2eq_kg": 22222}, "expected_set": {}},
+    {"name": "recorded wood empty exclusion is preserved at segment level", "set": {"diagnostics.excluded_segments.0.stage": "wood_leaf", "diagnostics.excluded_segments.0.reason_code": "WOOD_EMPTY"}, "expected_set": {"legacy_exclusions.0.stage": "wood_leaf", "legacy_exclusions.0.reason_code": "WOOD_EMPTY"}}
+  ],
+  "invalid_assessments": [
+    {"name": "forged accepted quantity", "set": {"entities.0.quantities.0.status": "accepted"}},
+    {"name": "forged complete report", "set": {"completeness": "complete"}},
+    {"name": "forged primary zero", "set": {"primary_carbon_kg": 0}},
+    {"name": "invented original file hash", "set": {"original_input_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}},
+    {"name": "invented quantity quality field", "set": {"entities.0.quantities.0.accuracy": 1}},
+    {"name": "quantity unit mismatch", "set": {"entities.0.quantities.0.unit": "m"}},
+    {"name": "quantity source field mismatch", "set": {"entities.0.quantities.0.source_field": "height_m"}},
+    {"name": "provisional null", "set": {"entities.0.quantities.0.value": null}},
+    {"name": "refused still has a value", "set": {"entities.0.quantities.0.status": "refused", "entities.0.quantities.0.reason_codes": ["NON_POSITIVE_LEGACY_MEASUREMENT"]}},
+    {"name": "provisional zero geometry", "set": {"entities.0.quantities.0.value": 0}},
+    {"name": "unknown refusal cause", "set": {"entities.0.quantities.0.value": null, "entities.0.quantities.0.status": "refused", "entities.0.quantities.0.reason_codes": ["SURVEY_VERIFIED"]}},
+    {"name": "missing provenance reason", "set": {"entities.0.quantities.0.reason_codes": []}},
+    {"name": "carbon cannot inherit invented geometry refusal", "set": {"entities.0.quantities.2.value": null, "entities.0.quantities.2.status": "refused", "entities.0.quantities.2.reason_codes": ["NON_POSITIVE_LEGACY_MEASUREMENT"]}},
+    {"name": "incomplete scope", "set": {"assessed_quantities": ["dbh"]}},
+    {"name": "incomplete entity quantities", "set": {"entities.0.quantities": []}},
+    {"name": "duplicate quantity names", "set": {"entities.0.quantities.1.name": "dbh", "entities.0.quantities.1.unit": "cm", "entities.0.quantities.1.source_field": "dbh_cm"}},
+    {"name": "exclusion identity overlaps reported row", "set": {"legacy_exclusions.0.tree_id": 1}},
+    {"name": "exclusion stage contradicts reason", "set": {"legacy_exclusions.0.stage": "wood_leaf"}},
+    {"name": "boolean quantity is not a measurement", "set": {"entities.0.quantities.0.value": true}},
+    {"name": "string quantity is not a measurement", "set": {"entities.0.quantities.0.value": "30"}},
+    {"name": "negative reported carbon", "set": {"entities.0.quantities.2.value": -1}},
+    {"name": "wrong policy origin", "set": {"status_origin": "ml_protocol"}}
+  ]
+}

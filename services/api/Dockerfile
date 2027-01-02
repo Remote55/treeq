@@ -57,6 +57,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # source edit would rebuild the whole dependency tree on each commit. It was
 # `pip install -e .`, which additionally leaves an editable finder pointing at
 # /build, a path the runtime stage does not have.
+COPY contracts/python /build/contracts
+RUN pip install /build/contracts
 COPY services/api/pyproject.toml services/api/README.md ./
 RUN pip install --upgrade pip && \
     pip install .
@@ -113,6 +115,7 @@ WORKDIR /app
 # Copy installed packages from builder
 COPY --from=builder /usr/local/lib/python3.11/site-packages /usr/local/lib/python3.11/site-packages
 COPY --from=builder /usr/local/bin /usr/local/bin
+RUN python -c "import open3d; import treeq_contracts; print(open3d.__version__)"
 
 # Readiness imports the orchestrator but Open3D is loaded only on a PLY request.
 # Fail the image build here if any of its native dependencies are missing.

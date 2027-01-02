@@ -1,8 +1,9 @@
 """Step 6: Quantitative Structure Model — DBH + volume from wood points.
 
 Implementation (this file):
-- DBH via RANSAC circle fit on a 1.3 m horizontal slice of wood points
-- Height = max Z of all points (or wood points if leaves were excluded)
+- DBH from a circle fitted to a 1.3 m horizontal slice of wood points: the
+  sampled circle that lies closest, then robust least squares from there
+- Height from the highest point that is not a stray (`measure_height`)
 - Stem volume by following the trunk upward disc by disc (`track_stem`) and
   integrating what is there. No constant fitted to any cohort.
 - Whole-tree volume still via the taper equation V = (π/4) × DBH² × H ×
@@ -27,6 +28,8 @@ from dataclasses import dataclass
 from itertools import pairwise
 
 import numpy as np
+from scipy.spatial import cKDTree
+from scipy.special import bdtrc, stdtrit
 
 # Form factors: V_actual / V_cylinder, where V_cylinder = (π/4)·DBH²·H.
 #
@@ -82,10 +85,10 @@ TOTAL_TREE_FORM_FACTOR = 0.587
 # clears that boundary with a margin for 5 further fits out of 571 - 0.9%.
 #
 # The plot path is a different computation - a grid ground classifier, KNN-IDW
-# normalisation and a watershed all run first - so it was measured separately, on
-# a plot built the way tests/test_plot_pipeline_real_trees.py builds one: 16 real
-# Demol scans stood at 14 m spacing on a sloped ground plane, 447,089 points,
-# every stage running for real. All 16 detected and measured, and fit quality is
+# normalisation and, at the time, a watershed ran first - so it was measured
+# separately, on a plot built the way tests/test_plot_pipeline_real_trees.py
+# builds one: 16 real Demol scans stood at 14 m spacing on a sloped ground plane,
+# 447,089 points, every stage running for real. All 16 detected and measured, and fit quality is
 # bimodal: fifteen fits between 0.913 and 1.000, and FEXC14 at 0.537 reading
 # 25.6 cm against a taped 39.8. Any gate from 0.60 to 0.90 drops that one and
 # nothing else, moving plot MAE from 1.61 cm to 0.77 cm and worst-case error from
@@ -94,6 +97,9 @@ TOTAL_TREE_FORM_FACTOR = 0.587
 # Feeding ONE tree to the plot path looks far worse - good and bad fits overlap
 # between 0.10 and 0.69 there - but that is the misuse single_tree.py exists to
 # replace, not evidence about this constant.
+#
+# All of this was measured with the fit that kept the circle holding the most
+# points. _fit_stem_circle replaced it and the threshold was not chosen again.
 #
 # The honest downgrade: 0.20 was a statement about arithmetic, true anywhere.
 # 0.80 is fitted to 65 temperate trees and inherits every limit that cohort has
@@ -108,6 +114,36 @@ TOTAL_TREE_FORM_FACTOR = 0.587
 # PipelineDiagnostics.excluded_segments. A tree that is 14 cm wrong is reported
 # as a measurement.
 MIN_DBH_FIT_QUALITY = 0.80
+
+#: How often a slice holding no circle may still be accepted as one.
+#:
+#: The ratio above says what share of the points a circle explains, never how
+#: many there were: 5 of 5 scores a perfect 1.0. On the labelled rubber plot that
+#: reported a 76.0 cm stem from seven points covering 29 degrees of it. This is
+#: the conventional 1%, applied to a null model rather than fitted to any cohort.
+#: See _circle_is_supported and docs/ml/DBH_SUPPORT.md.
+MAX_FALSE_CIRCLE_RATE = 0.01
+
+#: How much of the stem has to be seen, in degrees round it. On a shorter arc the
+#: radius hangs on a few millimetres of bulge, and a few points of bark or twig
+#: move the diameter by tens of centimetres. One scanner position sees close to
+#: half a stem. Chosen on synthetic stems: see docs/ml/DBH_SUPPORT.md.
+MIN_SEEN_ARC_DEG = 100.0
+#: Seen means by this share of the points: the shortest arc that holds them is
+#: what counts. Measured end to end instead, a few loose returns from undergrowth
+#: turned 60 degrees of bark into 120.
+SEEN_SHARE = 0.9
+
+#: How far from round a stem may be, as (widest - narrowest) / mean diameter.
+#: The points cannot say: half an oval fits a circle of the wrong size to the
+#: millimetre. An assumption, not a measurement. Butt ends of spruce logs average
+#: 17% (doi:10.1007/s10342-020-01309-0) and breast height is rounder than the
+#: butt (doi:10.17221/13/2012-JFS).
+ASSUMED_OUT_OF_ROUND = 0.10
+
+#: Widest 95% margin on a reported diameter, either way. More than 5 cm off is
+#: what the table above already calls a bad fit.
+MAX_DBH_MARGIN_CM = 5.0
 
 #: Crown volume as a multiple of stem volume, used only when the taper equation
 #: contradicts the measurement.
@@ -264,6 +300,251 @@ def _algebraic_circle_fit(xy: np.ndarray) -> tuple[float, float, float] | None:
     return float(cx), float(cy), float(np.sqrt(disc))
 
 
+def _circles_by_chance(n: int, k: int, radius: float, inlier_tolerance: float) -> float:
+    """Circles of this radius expected to hold k of n points that have no circle.
+
+    The points are taken as scattered over the smallest clump of wood that could
+    hold the circle, so its tolerance band covers a known share of them. Every
+    three points define a circle, and one holding k points is defined by C(k, 3)
+    of those threes, so dividing by that counts each circle once.
+    """
+    band_share = 4.0 * radius * inlier_tolerance / (radius + inlier_tolerance) ** 2
+    # Binomial P(at least k - 3 of the n - 3 points that did not define it).
+    in_band = bdtrc(k - 4, n - 3, band_share)
+    return float(math.comb(n, 3) / math.comb(k, 3) * in_band)
+
+
+def _circle_is_supported(
+    xy: np.ndarray,
+    circle: tuple[float, float, float],
+    *,
+    inlier_tolerance: float = 0.02,
+) -> bool:
+    """Whether the points are evidence of this circle, or would fit one anyway.
+
+    Two things fit a circle without being a stem, and each gets its own question.
+
+    Scatter. A few points nearly always lie near some circle. The count must be
+    one that scattered points reach less often than MAX_FALSE_CIRCLE_RATE. How
+    many that takes follows from the radius: a 2 cm band is most of a thin stem
+    and little of a wide one.
+
+    A straight piece of wood. Within the tolerance a short arc and a straight
+    branch are the same shape, so the circle counts only if one unbroken run of
+    points goes further round it than a straight piece could. A gap longer than
+    that ends the run, since it could hide the same straight piece.
+
+    Then enough of the stem must have been seen to size it: MIN_SEEN_ARC_DEG.
+    """
+    cx, cy, radius = circle
+    dx, dy = xy[:, 0] - cx, xy[:, 1] - cy
+    on_circle = np.abs(np.hypot(dx, dy) - radius) < inlier_tolerance
+    k = int(on_circle.sum())
+    if k < 4 or radius <= inlier_tolerance:
+        return False
+
+    if _circles_by_chance(len(xy), k, radius, inlier_tolerance) > MAX_FALSE_CIRCLE_RATE:
+        return False
+
+    straight = 2.0 * math.atan2(
+        2.0 * math.sqrt(radius * inlier_tolerance), radius - inlier_tolerance
+    )
+    angles = np.sort(np.arctan2(dy[on_circle], dx[on_circle]))
+    most = math.ceil(SEEN_SHARE * k)
+    twice_round = np.concatenate([angles, angles + 2.0 * math.pi])
+    seen = (twice_round[most - 1 : most - 1 + k] - angles).min()
+    if seen < math.radians(MIN_SEEN_ARC_DEG):
+        return False
+    gaps = np.diff(angles, append=angles[0] + 2.0 * math.pi)
+    breaks = np.flatnonzero(gaps > straight)
+    if len(breaks) == 0:
+        return True
+    starts, ends = angles[(breaks + 1) % k], angles[np.roll(breaks, -1)]
+    runs = (ends - starts) % (2.0 * math.pi)
+    return bool(runs.max() > straight)
+
+
+@dataclass(frozen=True)
+class _StemCircle:
+    """A circle through a breast-height slice, and how far to believe it."""
+
+    cx: float
+    cy: float
+    radius: float
+    #: Share of the slice within the tolerance of the circle.
+    explained: float
+    #: Half-width of the 95% interval on the radius, out-of-roundness included.
+    margin: float
+
+
+def _closest_circle(
+    xy: np.ndarray,
+    *,
+    n_iterations: int,
+    inlier_tolerance: float,
+    max_radius_m: float,
+    rng: np.random.Generator,
+) -> tuple[float, float, float] | None:
+    """The sampled circle that lies closest to the points.
+
+    Closest, not fullest. The tolerance is several times the scatter of a clean
+    scan, so on an arc many circles hold the same number of points and the count
+    picks among them by which stray twigs they also catch. Squared distance, cut
+    off at the tolerance, tells them apart (MSAC; Torr & Zisserman 2000).
+    """
+    n = len(xy)
+    picks = rng.integers(0, [n, n - 1, n - 2], (n_iterations, 3))
+    # Three different points: step over the ones already taken, lowest first.
+    picks[:, 1] += picks[:, 1] >= picks[:, 0]
+    low, high = np.sort(picks[:, :2], axis=1).T
+    picks[:, 2] += picks[:, 2] >= low
+    picks[:, 2] += picks[:, 2] >= high
+
+    p1 = xy[picks[:, 0]]
+    a, b = xy[picks[:, 1]] - p1, xy[picks[:, 2]] - p1
+    d = 2.0 * (a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0])
+    bent = np.abs(d) > 1e-9
+    p1, a, b, d = p1[bent], a[bent], b[bent], d[bent]
+    aa, bb = (a * a).sum(axis=1), (b * b).sum(axis=1)
+    offset = np.column_stack([b[:, 1] * aa - a[:, 1] * bb, a[:, 0] * bb - b[:, 0] * aa])
+    offset /= d[:, None]
+    radius = np.hypot(offset[:, 0], offset[:, 1])
+    usable = (radius >= 0.01) & (radius <= max_radius_m)
+    if not usable.any():
+        return None
+    centre, radius = (p1 + offset)[usable], radius[usable]
+
+    cost = np.zeros(len(radius))
+    # In blocks, so a dense slice does not need points x circles in memory.
+    for start in range(0, n, 4096):
+        block = xy[start : start + 4096, None, :] - centre
+        distance = np.abs(np.hypot(block[:, :, 0], block[:, :, 1]) - radius)
+        cost += (np.minimum(distance, inlier_tolerance) ** 2).sum(axis=0)
+    best = int(np.argmin(cost))
+    return float(centre[best, 0]), float(centre[best, 1]), float(radius[best])
+
+
+def _refit_on_own_scatter(
+    xy: np.ndarray, circle: tuple[float, float, float], inlier_tolerance: float
+) -> tuple[float, float, float, float] | None:
+    """Least-squares circle from a starting one, and the margin on its radius.
+
+    Each point counts by how far off it is compared with the others (Tukey's
+    biweight on the slice's own scatter), so a twig inside the tolerance but well
+    off the bark stops pulling. The margin comes from the same weights and the
+    residuals themselves, with no noise level assumed, and from how much a stem
+    ASSUMED_OUT_OF_ROUND would shift this fit: nothing when it is seen all round,
+    9% of the diameter when it is seen from one side.
+    """
+    cx, cy, radius = circle
+    weights, jacobian, residual = np.empty(0), np.empty((0, 3)), np.empty(0)
+    normal = np.eye(3)
+    for _ in range(50):
+        dx, dy = xy[:, 0] - cx, xy[:, 1] - cy
+        distance = np.maximum(np.hypot(dx, dy), 1e-9)
+        residual = distance - radius
+        near = np.abs(residual) < inlier_tolerance
+        if int(near.sum()) < 5:
+            return None
+        # A perfect synthetic circle has no scatter; a millimetre keeps it finite.
+        scatter = max(1.4826 * float(np.median(np.abs(residual[near]))), 0.001)
+        scaled = residual / (4.685 * scatter)
+        weights = np.where(near & (np.abs(scaled) < 1.0), (1.0 - scaled**2) ** 2, 0.0)
+        jacobian = np.column_stack([dx / distance, dy / distance, np.ones(len(xy))])
+        normal = jacobian.T @ (weights[:, None] * jacobian)
+        try:
+            step = np.linalg.solve(normal, jacobian.T @ (weights * residual))
+        except np.linalg.LinAlgError:
+            return None
+        cx, cy, radius = cx + step[0], cy + step[1], radius + step[2]
+        if not math.isfinite(radius) or not 0.005 < radius < 50.0:
+            return None
+        if float(np.abs(step).max()) < 1e-6:
+            break
+    used = int((weights > 0).sum())
+    if used < 5:
+        return None
+    spread = jacobian.T @ (((weights * residual) ** 2)[:, None] * jacobian)
+    try:
+        inverse = np.linalg.inv(normal)
+    except np.linalg.LinAlgError:
+        return None
+    variance = float((inverse @ spread @ inverse)[2, 2]) * used / (used - 3)
+    scatter_margin = float(stdtrit(used - 3, 0.975)) * math.sqrt(max(variance, 0.0))
+    # An oval is a circle plus a wave of two periods. Worst way round, and to first
+    # order: half an ellipse that far out of round reads up to 15% past this.
+    seen = jacobian[weights > 0]
+    ux, uy = seen[:, 0], seen[:, 1]
+    per_point = np.linalg.pinv(seen)[2]
+    wave = math.hypot(float(per_point @ (ux**2 - uy**2)), float(per_point @ (2.0 * ux * uy)))
+    oval_margin = ASSUMED_OUT_OF_ROUND / 2.0 * radius * wave
+    return float(cx), float(cy), float(radius), math.hypot(scatter_margin, oval_margin)
+
+
+def _fit_stem_circle(
+    xy: np.ndarray,
+    *,
+    seed: int,
+    n_iterations: int = 500,
+    inlier_tolerance: float = 0.02,
+    max_radius_m: float = 0.6,
+) -> tuple[_StemCircle | None, bool]:
+    """The best circle for a breast-height slice, and whether to report it.
+
+    The circle comes back even when refused, so that what was refused can be
+    measured. None means the slice holds no circle at all.
+    """
+    # Near the origin, or map coordinates eat the precision of the squares.
+    origin = np.median(xy, axis=0)
+    local = xy - origin
+    start = _closest_circle(
+        local,
+        n_iterations=n_iterations,
+        inlier_tolerance=inlier_tolerance,
+        max_radius_m=max_radius_m,
+        rng=np.random.default_rng(seed),
+    )
+    if start is None:
+        return None, False
+    refit = _refit_on_own_scatter(local, start, inlier_tolerance)
+    cx, cy, radius, margin = refit if refit is not None else (*start, math.inf)
+    distance = np.abs(np.hypot(local[:, 0] - cx, local[:, 1] - cy) - radius)
+    circle = _StemCircle(
+        cx=cx + float(origin[0]),
+        cy=cy + float(origin[1]),
+        radius=radius,
+        explained=float((distance < inlier_tolerance).mean()),
+        margin=margin,
+    )
+    reportable = (
+        radius <= max_radius_m
+        and 200.0 * margin <= MAX_DBH_MARGIN_CM
+        and _circle_is_supported(local, (cx, cy, radius), inlier_tolerance=inlier_tolerance)
+    )
+    return circle, reportable
+
+
+def _stem_anchor(xy: np.ndarray, window_m: float) -> np.ndarray:
+    """Where to look for the stem in a slice that may hold more than one.
+
+    The median sits inside a stem only while most of the slice is that stem. With
+    two trunks in one segment it falls in the gap between them, and the strays
+    there are easy to fit. So the median stands whenever at least half the slice
+    is near it, which is any single stem that fits the window; otherwise the
+    window holding the most points is used, centred the same way.
+    """
+    median = np.median(xy, axis=0)
+    if 2 * int((np.hypot(*(xy - median).T) < window_m).sum()) >= len(xy):
+        return median
+    # Candidate centres on a coarse grid, so a dense slice costs no more to search.
+    cell = window_m / 4.0
+    candidates = (np.unique(np.floor(xy / cell), axis=0) + 0.5) * cell
+    points = cKDTree(xy)
+    counts = points.query_ball_point(candidates, window_m, return_length=True)
+    members = points.query_ball_point(candidates[int(np.argmax(counts))], window_m)
+    return np.median(xy[members], axis=0)
+
+
 def measure_dbh(
     wood_points: np.ndarray,
     *,
@@ -277,10 +558,11 @@ def measure_dbh(
         wood_points: (N, 3) array, Z already normalized so 0 = ground
         target_height_m: Sampling height (default 1.3 m = breast height)
         slice_thickness_m: Total slice thickness (±half)
-        seed: RNG seed for RANSAC reproducibility
+        seed: RNG seed, so the same slice always gives the same circle
 
     Returns:
-        (dbh_cm, fit_quality 0-1)
+        (dbh_cm, fit_quality 0-1). The quality is the share of points the circle
+        explains, or 0.0 when the points do not settle how big the circle is.
     """
     if wood_points.ndim != 2 or wood_points.shape[1] != 3:
         raise ValueError(f"Expected (N, 3) array, got {wood_points.shape}")
@@ -294,17 +576,23 @@ def measure_dbh(
     if len(slice_xy) < 5:
         return 0.0, 0.0
 
-    # If watershed over-segmented and this "tree" actually spans multiple real
-    # trunks, the slice will be spatially multi-modal. Restrict the slice to
-    # points within ~1 m of the densest cluster (median is robust to outliers)
-    # before fitting — this picks out a single trunk.
-    median_xy = np.median(slice_xy, axis=0)
-    near_mask = np.hypot(slice_xy[:, 0] - median_xy[0], slice_xy[:, 1] - median_xy[1]) < 1.0
-    if int(near_mask.sum()) >= 5:
-        slice_xy = slice_xy[near_mask]
+    def fit_near(anchor: np.ndarray) -> tuple[float, float]:
+        near_mask = np.hypot(slice_xy[:, 0] - anchor[0], slice_xy[:, 1] - anchor[1]) < 1.0
+        xy = slice_xy[near_mask] if int(near_mask.sum()) >= 5 else slice_xy
+        circle, reportable = _fit_stem_circle(xy, seed=seed)
+        if circle is None:
+            return 0.0, 0.0
+        return circle.radius, circle.explained if reportable else 0.0
 
-    rng = np.random.default_rng(seed)
-    _, _, radius_m, inlier_ratio = _ransac_circle_fit(slice_xy, rng=rng)
+    # If several real trunks were merged into this "tree", the slice has several
+    # clusters. Keep the points within 1 m of one of them before fitting.
+    median_xy = np.median(slice_xy, axis=0)
+    anchor = _stem_anchor(slice_xy, 1.0)
+    radius_m, inlier_ratio = fit_near(anchor)
+    if inlier_ratio < MIN_DBH_FIT_QUALITY and not np.array_equal(anchor, median_xy):
+        # No stem there either. A trunk wider than the window does this, since its
+        # middle is as empty as a gap. Keep the reading at the median, refused.
+        radius_m, inlier_ratio = fit_near(median_xy)[0], 0.0
     dbh_cm = radius_m * 2.0 * 100.0  # m → cm, diameter = 2r
     # Final sanity clip (real trunks rarely exceed 120 cm DBH at breast height
     # for the species in scope) — protects downstream allometric.
@@ -312,11 +600,106 @@ def measure_dbh(
     return dbh_cm, float(inlier_ratio)
 
 
+#: Returns that may hang above a tree without being part of it, and how much
+#: empty height has to lie under them. A bird or a multipath echo is one or two
+#: points; GROUND_RANK in ground_classification.py allows for as many below.
+MAX_STRAY_TOP_POINTS = 2
+MIN_STRAY_GAP_M = 2.0
+
+
 def measure_height(points: np.ndarray) -> float:
-    """Return the maximum Z (assumed height-above-ground) in meters."""
+    """Return the height of the tree's top above ground, in meters.
+
+    The top is the highest point, unless that is one or two returns floating
+    over the rest of the tree. The empty stretch under them has to be at least
+    MIN_STRAY_GAP_M and wider than any other in the tree, so the thin tip of a
+    sparsely scanned tree is not taken for one.
+    """
     if len(points) == 0:
         return 0.0
-    return float(points[:, 2].max())
+    z = np.sort(points[:, 2])
+    gaps = np.diff(z)
+    strays = min(MAX_STRAY_TOP_POINTS, len(gaps) - 1)
+    for below in range(len(gaps) - strays, len(gaps)):
+        if gaps[below] >= MIN_STRAY_GAP_M and gaps[below] > gaps[:below].max():
+            return float(z[below])
+    return float(z[-1])
+
+
+@dataclass(frozen=True)
+class DbhCandidate:
+    """Unclipped horizontal-circle candidate, without a reporting verdict."""
+
+    dbh_cm: float | None
+    fit_quality: float | None
+    center_xy_m: tuple[float, float] | None
+    residual_median_m: float | None
+    slice_indices: np.ndarray
+    reason: str | None
+
+
+def measure_dbh_candidate(
+    wood_points: np.ndarray,
+    *,
+    datum_m: float,
+    target_height_m: float = 1.3,
+    slice_thickness_m: float = 0.3,
+    max_radius_m: float = 2.0,
+    n_iterations: int = 500,
+    inlier_tolerance_m: float = 0.02,
+    seed: int = 0,
+) -> DbhCandidate:
+    """Fit the declared breast-height slice; bounds are numerical search policy.
+
+    Unlike measure_dbh, this does not clip or choose a spatial cluster. Its
+    caller must judge morphology, applicability and reporting/QC separately.
+    As there, fit_quality is 0.0 when the points do not settle the circle's size.
+    Slice indices address wood_points, not the original uploaded file.
+    """
+    if wood_points.ndim != 2 or wood_points.shape[1] != 3 or not np.isfinite(wood_points).all():
+        raise ValueError("Expected finite (N, 3) wood points")
+    if any(not math.isfinite(v) for v in (datum_m, target_height_m, slice_thickness_m,
+                                        max_radius_m, inlier_tolerance_m)):
+        raise ValueError("Nonfinite fitting parameter")
+    if target_height_m <= 0 or slice_thickness_m <= 0 or max_radius_m < 0.01 or inlier_tolerance_m <= 0:
+        raise ValueError("Invalid fitting parameter")
+    if isinstance(n_iterations, bool) or not isinstance(n_iterations, int) or not 1 <= n_iterations <= 10000:
+        raise ValueError("Invalid fitting iteration budget")
+    if isinstance(seed, bool) or not isinstance(seed, int) or not 0 <= seed <= 9007199254740991:
+        raise ValueError("Invalid fitting seed")
+    with np.errstate(over="ignore", invalid="ignore"):
+        heights = wood_points[:, 2] - datum_m
+    indices = np.flatnonzero(np.abs(heights - target_height_m) <= slice_thickness_m / 2)
+    indices.setflags(write=False)
+
+    def unavailable(reason: str) -> DbhCandidate:
+        return DbhCandidate(None, None, None, None, indices, reason)
+
+    if not np.isfinite(heights).all():
+        return unavailable("NUMERIC_RANGE_UNSUPPORTED")
+    if len(indices) < 5:
+        return unavailable("INSUFFICIENT_BREAST_HEIGHT_SUPPORT")
+    xy = wood_points[indices, :2]
+    # Remove XY offsets locally to keep algebraic refinement well conditioned.
+    origin = xy[0]
+    with np.errstate(over="ignore", invalid="ignore"):
+        centered = xy - origin
+    if not np.isfinite(centered).all() or np.max(np.abs(centered)) > 1e6:
+        return unavailable("NUMERIC_RANGE_UNSUPPORTED")
+    circle, reportable = _fit_stem_circle(
+        centered, seed=seed, n_iterations=n_iterations,
+        inlier_tolerance=inlier_tolerance_m, max_radius_m=max_radius_m,
+    )
+    if circle is None:
+        return unavailable("NO_CIRCLE_MODEL")
+    cx, cy, radius = circle.cx, circle.cy, circle.radius
+    quality = circle.explained if reportable else 0.0
+    residual = np.abs(np.hypot(centered[:, 0] - cx, centered[:, 1] - cy) - radius)
+    return DbhCandidate(
+        dbh_cm=float(200 * radius), fit_quality=float(quality),
+        center_xy_m=(float(cx + origin[0]), float(cy + origin[1])),
+        residual_median_m=float(np.median(residual)), slice_indices=indices, reason=None,
+    )
 
 
 def estimate_volume_taper(
@@ -493,8 +876,8 @@ def track_stem(
         if centre is None:
             # The first slice has nothing below it to be predicted from, so the
             # densest cluster is the best available guess at which blob is stem.
-            anchor = np.median(xy, axis=0)
             window = max_radius_m
+            anchor = _stem_anchor(xy, window)
         else:
             anchor = np.array(centre)
             # Look only where the stem can plausibly be. Three radii out covers

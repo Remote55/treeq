@@ -10,10 +10,20 @@ from Airborne Lidar" (Photogrammetric Engineering & Remote Sensing, 80(9))
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
+from numbers import Integral, Real
 
 import numpy as np
 from scipy.ndimage import grey_closing
+
+# Reserve about 32 bytes/cell (128 MB at this cap) for the float32 raster,
+# filled/closed/output rasters, masks and morphology scratch, not just 4 bytes
+# for np.full. This is a conservative grid allowance, not a process memory cap:
+# point arrays, SciPy internals and downstream processing add their own memory.
+MAX_CHM_GRID_CELLS = 4_000_000
+# Bound morphology's kernel-dependent scratch as well as its grid arrays.
+MAX_CHM_CLOSING_SIZE = 256
 
 
 @dataclass(frozen=True)
@@ -56,9 +66,31 @@ def compute_chm_array(
     Returns:
         chm: (H, W) float32 array — max canopy height per cell, NaN where empty
         transform: ChmTransform with geo-reference info
+
+    Raises:
+        ValueError: Invalid input or a grid exceeding MAX_CHM_GRID_CELLS.
     """
+    if (
+        isinstance(resolution, bool)
+        or not isinstance(resolution, Real)
+        or not math.isfinite(resolution)
+        or resolution <= 0
+    ):
+        raise ValueError("resolution must be a finite positive number")
+    resolution = float(resolution)
+    if not isinstance(min_height, Real) or not math.isfinite(min_height):
+        raise ValueError("min_height must be finite")
+    if (
+        isinstance(closing_size, bool)
+        or not isinstance(closing_size, Integral)
+        or not 0 <= closing_size <= MAX_CHM_CLOSING_SIZE
+    ):
+        raise ValueError(f"closing_size must be an integer from 0 to {MAX_CHM_CLOSING_SIZE}")
+    normalized_points = np.asarray(normalized_points)
     if normalized_points.ndim != 2 or normalized_points.shape[1] != 3:
         raise ValueError(f"Expected (N, 3) array, got {normalized_points.shape}")
+    if normalized_points.dtype.kind not in "iuf" or not np.isfinite(normalized_points).all():
+        raise ValueError("Point coordinates must be finite real numbers")
 
     pts = normalized_points[normalized_points[:, 2] >= min_height]
     if len(pts) == 0:
@@ -67,8 +99,19 @@ def compute_chm_array(
     x, y, z = pts[:, 0], pts[:, 1], pts[:, 2]
     x_min, x_max = float(x.min()), float(x.max())
     y_min, y_max = float(y.min()), float(y.max())
-    n_cols = int(np.ceil((x_max - x_min) / resolution)) + 1
-    n_rows = int(np.ceil((y_max - y_min) / resolution)) + 1
+    col_extent = (x_max - x_min) / resolution
+    row_extent = (y_max - y_min) / resolution
+    if not math.isfinite(col_extent) or not math.isfinite(row_extent):
+        raise ValueError("CHM extent is not finite at this resolution")
+    n_cols = math.ceil(col_extent) + 1
+    n_rows = math.ceil(row_extent) + 1
+    if n_rows * n_cols > MAX_CHM_GRID_CELLS:
+        raise ValueError(
+            f"CHM grid {n_rows} x {n_cols} exceeds the {MAX_CHM_GRID_CELLS}-cell budget"
+        )
+    max_height = float(np.finfo(np.float32).max)
+    if float(z.max()) > max_height or float(z.min()) < -max_height:
+        raise ValueError("Point heights must be representable as finite float32 values")
 
     # Initialize to -inf so np.maximum.at can accumulate correctly.
     # (Initializing to NaN breaks np.maximum.at because max(NaN, x) → NaN.)

@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - "services/ml/**"
+      - "contracts/**"
+      - "scripts/export_analysis_contract.py"
+      - "scripts/export_run_contract.py"
       - "docs/evidence/core_demo_manifest.json"
       - "docs/evidence/pointnet_independent_eval/**"
       - "docs/CAPABILITY_MATRIX.md"
@@ -29,6 +32,9 @@ on:
   pull_request:
     paths:
       - "services/ml/**"
+      - "contracts/**"
+      - "scripts/export_analysis_contract.py"
+      - "scripts/export_run_contract.py"
       - "docs/evidence/core_demo_manifest.json"
       - "docs/evidence/pointnet_independent_eval/**"
       - "docs/CAPABILITY_MATRIX.md"
@@ -51,6 +57,9 @@ on:
       - "docs/evidence/judge_demo_manifest.json"
       - ".github/workflows/ci-ml.yml"
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-ml-${{ github.ref }}
   cancel-in-progress: true
@@ -66,8 +75,9 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Fetch evidence-cited history
@@ -77,10 +87,12 @@ jobs:
         # cannot resolve them and the integrity check fails on a missing object
         # rather than on real tampering. Fetch every branch and tag so the check
         # can do its job. This does not relax the check itself.
+        # No credentials are needed: the repository is public, and the checkout
+        # above leaves none behind for the code under test to find.
         run: git fetch --quiet --tags origin "+refs/heads/*:refs/remotes/origin/*"
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: "pip"
@@ -93,6 +105,7 @@ jobs:
           sudo apt-get install -y \
             libegl1 \
             libgl1 \
+            libegl1 \
             libusb-1.0-0 \
             libglib2.0-0 \
             libgeos-dev \
@@ -104,6 +117,7 @@ jobs:
           python -m pip install --upgrade pip
           # Install CPU-only PyTorch first (faster than full GPU image)
           pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e ../../contracts/python
           pip install -e ".[dev]"
           pip install python-docx
 
@@ -117,9 +131,14 @@ jobs:
       # the directory does not exist and ruff exits with E902 "cannot find the
       # file specified" before linting anything. This step has therefore been
       # failing, which is its own answer to why lint drift went unnoticed.
+      - name: Check installed contracts and Open3D runtime
+        run: |
+          python -I -c "import open3d; from treeq_contracts import RunReport; print(open3d.__version__, RunReport.__name__)"
+          python -m scripts.export_run_contract --check
+
       - name: Ruff lint
         working-directory: services/ml
-        run: ruff check pipeline/ training/ scripts/ tests/ ../../scripts/*.py ../../scripts/tests/
+        run: ruff check pipeline/ training/ scripts/ tests/ ../../scripts/*.py ../../scripts/tests/ ../../contracts/python/treeq_contracts/
 
       - name: Ruff format check (advisory)
         working-directory: services/ml

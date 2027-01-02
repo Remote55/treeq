@@ -18,12 +18,16 @@ from scripts.sync_truth import (
     CONTROLLED_DOCS,
     DEMOL_PUBLISHED_FIELDS,
     DEMOL_RESULT_PATH,
+    PLOT_RESULT_PATH,
     PROMOTION_POLICY,
     TRUTH_END,
     TRUTH_START,
+    UPLOAD_RESULT_PATH,
     load_manifest,
+    plot_figures,
     render_truth_block,
     sync,
+    upload_figures,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -49,6 +53,37 @@ CAMEROON_ARTEFACT = json.dumps({"metrics": CAMEROON_METRICS}, sort_keys=True).en
     "utf-8"
 )
 CAMEROON_SHA256 = hashlib.sha256(CAMEROON_ARTEFACT).hexdigest()
+
+#: And the forest plots, for the same reason.
+PLOT_METRICS: dict[str, object] = {
+    "detection": {
+        "plots": 3,
+        "reference_trees": 110,
+        "matched": 60,
+        "recall": 0.5455,
+        "precision": 0.75,
+    },
+    "detection_by_collection": {
+        "CULS": {"reference_trees": 100, "f1": 0.9},
+        "Yuchen": {"reference_trees": 10, "f1": 0.2},
+    },
+    "reported": {"trees_given_a_diameter": 4},
+}
+#: And what an uploaded file returns.
+UPLOAD_METRICS: dict[str, object] = {
+    cohort: {
+        "single_tree": {
+            "files": files,
+            "reported_as_one_tree": files - 4,
+            "dbh_mae_cm": error,
+            "dbh_worst_abs_cm": 3 * error,
+        }
+    }
+    for cohort, files, error in (("demol_65", 65, 1.25), ("cameroon_61", 61, 1.75))
+}
+UPLOAD_ARTEFACT = json.dumps({"metrics": UPLOAD_METRICS}, sort_keys=True).encode("utf-8")
+PLOT_ARTEFACT = json.dumps({"metrics": PLOT_METRICS}, sort_keys=True).encode("utf-8")
+PLOT_SHA256 = hashlib.sha256(PLOT_ARTEFACT).hexdigest()
 EXTERNAL_IDS = tuple(f"tree-{index:02d}" for index in range(1, 11))
 review_pointnet_evidence = sys.modules[_validate_result.__module__]
 
@@ -131,6 +166,16 @@ def _manifest() -> dict[str, object]:
                     manifest_key: CAMEROON_METRICS[metrics_key]
                     for manifest_key, metrics_key in CAMEROON_PUBLISHED_FIELDS.items()
                 },
+            },
+            "plot_for_instance": {
+                "result_path": PLOT_RESULT_PATH,
+                "result_sha256": PLOT_SHA256,
+                **plot_figures(PLOT_METRICS),
+            },
+            "upload_path": {
+                "result_path": UPLOAD_RESULT_PATH,
+                "result_sha256": hashlib.sha256(UPLOAD_ARTEFACT).hexdigest(),
+                **upload_figures(UPLOAD_METRICS),
             },
         },
         "capabilities": [
@@ -395,6 +440,12 @@ def reviewed_repo(tmp_path: Path) -> tuple[Path, Path, Path]:
     cameroon_artefact = repo / CAMEROON_RESULT_PATH
     cameroon_artefact.parent.mkdir(parents=True, exist_ok=True)
     cameroon_artefact.write_bytes(CAMEROON_ARTEFACT)
+    plot_artefact = repo / PLOT_RESULT_PATH
+    plot_artefact.parent.mkdir(parents=True, exist_ok=True)
+    plot_artefact.write_bytes(PLOT_ARTEFACT)
+    upload_artefact = repo / UPLOAD_RESULT_PATH
+    upload_artefact.parent.mkdir(parents=True, exist_ok=True)
+    upload_artefact.write_bytes(UPLOAD_ARTEFACT)
     manifest_path = repo / "docs/evidence/core_demo_manifest.json"
     _write(manifest_path, _manifest())
     _git(repo, "add", ".")

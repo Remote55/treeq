@@ -985,6 +985,61 @@ def test_default_pipeline_file_and_tlsep_default_are_unchanged():
       That bound is deliberately not the qsm.TOTAL_TREE_FORM_FACTOR ceiling used
       for species equations. 0.587 was measured on 65 Belgian temperate trees
       and flags Chave itself. A solid cylinder of ironwood is physics.
+
+    - Everything but height_normalization.py and wood_leaf_separation.py, and the
+      plot numbers move. Five changes, each with its own commit:
+
+      tree_segmentation.py and ground_classification.py find trees by their
+      stems instead of by the top surface of the canopy, and no longer take the
+      underside of a crown for the floor. docs/ml/TREE_DETECTION.md has the
+      measurements on 66 development plots.
+
+      qsm.py refuses a circle that too few points support, and looks for the
+      stem rather than the middle of the slice. A merged segment had reported a
+      76 cm tree from eight points. Every published Demol and Cameroon figure is
+      unchanged; docs/ml/DBH_SUPPORT.md says what it costs on thin clouds.
+
+      main.py can be told its input is one tree, and hands it to single_tree.py.
+      canopy_height_model.py bounds its raster; the plot path no longer calls it.
+
+      allometric.py changed its notes, not its arithmetic.
+
+    - qsm.py, ground_classification.py, tree_segmentation.py and main.py, and the
+      published diameters move. An independent audit of the entry above found what
+      it had left wrong:
+
+      qsm.py kept the circle holding the most points. On a short arc many circles
+      hold as many, and a stem about 36 cm thick was reported as 118 cm. It now takes the
+      circle closest to the points and refuses one that fewer than 120 degrees or
+      a margin over 5 cm support. Trees the gate passes: Demol 62 at 0.847 cm
+      became 61 at 0.971, Cameroon 27 at 1.370 became 27 at 1.257. Over all 65
+      Demol trees 0.898 became 1.262, from one reading that is refused. Chosen on
+      synthetic stems, run once on the cohorts, and kept as it came out. See
+      docs/ml/DBH_SUPPORT.md. One or two returns floating over a tree no longer
+      set its height.
+
+      ground_classification.py let two echoes under the ground clear the real
+      ground around them. tree_segmentation.py bounds a search that grew with the
+      height of a stray return. main.py is pipeline version 0.5.0.
+
+    - qsm.py, ground_classification.py and main.py (0.5.1), and the published
+      diameters may move again. A second audit, on synthetic points only, broke
+      the entry above:
+
+      qsm.py took a stem for round. An oval one seen from one side came back up
+      to 11 cm out with a claimed margin of 0.5; the margin now allows for a stem
+      10% out of round. And a few loose points stretched 60 degrees of bark to
+      the 120 asked for; now 100 degrees have to hold nine points in ten.
+
+      ground_classification.py let echoes under a hillside be vouched for by the
+      ground further down it, and dropped sparse ground on slopes over 30
+      degrees. Ground may now be tilted, and nothing under smooth ground is
+      ground. Scores on the 66 development plots: the same trees.
+
+      Written before the cohorts or the exam plots were run with it.
+      They were run with it at d9484bf and did not move: 61 Demol trees at
+      0.971 cm, 27 Cameroon trees at 1.257, and five diameters on the exam
+      plots. So the second round bought safety on stems these sets do not hold.
     """
     from pipeline import (
         allometric,
@@ -1000,23 +1055,23 @@ def test_default_pipeline_file_and_tlsep_default_are_unchanged():
     pipeline_main = main
     expected = {
         ground_classification: (
-            "3ff349981e8cec233602605d4e6d0d34c24ac8cf47d805bc23c6cd1a072b4247"
+            "847595829b1841298659f6ae4eaa349949d1bf511b5f9afe3572cc7e71b5df1e"
         ),
         height_normalization: (
             "c6d022d1259ff4f73a5f7306954bda34d06d1aa28bd446dcea9f7ffb50561e0d"
         ),
         canopy_height_model: (
-            "914a89e0be9490d37dfc7d3620f4421c4b60a33fbc6c947e505cff7ba24c414f"
+            "2858acdc9b50e5c7a13d5d34697bbd7055da8e23e10cac11daa06dbeac1fbc69"
         ),
         tree_segmentation: (
-            "d7da9f066ff7f6309bbbd307a04ae4ebde6cdbeebdd77ec24dc61cef700e5939"
+            "9d3d8934fb1db5e1cd24d65146cf8854bd415e0b052de50e62eddcfb2cd4d821"
         ),
         wood_leaf_separation: (
             "ee9cf7e55c930094af4b37584518a4a1de338201e5cb3591c8e9281e82ee0431"
         ),
-        qsm: "9e3e1d025088be81c968a9ca5127de235e5a1c99ebd59319bc2e80272cbb5e9d",
-        allometric: "1b5a3ec703e1cb0d5276086eaeef443b235b71d0fc94ac93cf6ea311880cf726",
-        main: "8531dcb526dfa910d814dba3e5bd274fc5fe0aab80c14122e87742c11dcafd79",
+        qsm: "a3d4bf3966573034ef4fc3c3f3a796b0079163996bfcddbc405815f0e5509f9a",
+        allometric: "aee9b75920350a9631d740d9d583b4aed231ed15e6938cdca11a27450382c644",
+        main: "d33473f13edb1a87aed79b2d8d4c4ae0db6aee6fb0800adbb0b80c3d220e6ffe",
     }
     for module, pinned in expected.items():
         body = Path(module.__file__).resolve().read_bytes().replace(b"\r\n", b"\n")

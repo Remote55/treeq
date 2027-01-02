@@ -44,12 +44,12 @@ def _evidence() -> dict:
 
 def test_algorithm_map_names_actual_implementations():
     assert ALGORITHM_MAP == {
-        "ground_segmentation": "lowest_rank_grid",
+        "ground_segmentation": "lowest_rank_grid_slope_filter",
         "height_normalization": "knn_idw",
-        "chm": "max_z_morphology",
-        "tree_segmentation": "watershed",
+        "chm": "not_run",
+        "tree_segmentation": "stem_seeded_shortest_path",
         "wood_leaf": "tlsep",
-        "qsm": "ransac_dbh_maxz_height_taper_volume",
+        "qsm": "closest_circle_dbh_tracked_stem_taper_tree",
         "species": "stub",
         "allometric": "species_db_or_chave_fallback",
     }

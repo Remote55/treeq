@@ -109,7 +109,8 @@ class TestListingEndpoint:
     async def test_says_what_happens_if_you_do_not_choose(self, client):
         response = await client.get("/api/v1/upload/species")
 
-        assert "ความหนาแน่น" in response.json()["note"]
+        assert "unspecified species uses a density assumption" in response.json()["note"]
+        assert "not measurements of the uploaded tree" in response.json()["note"]
 
 
 @pytest.mark.asyncio

@@ -1,22 +1,25 @@
 """Measure one tree, from a cloud that contains one tree.
 
-The plot pipeline is the wrong tool for this. It classifies ground from a grid,
-normalises heights against that surface, builds a canopy model and runs a
-watershed to find stems — all of which need a plot. Handed a single tree it
-finds one "tree" whose extent is the whole cloud, and the diameter it reports is
-several times the truth.
+The plot pipeline is the wrong tool for this. It classifies ground from a grid
+and normalises heights against that surface, and an isolated cloud has no ground
+around it: the foot of the trunk is taken for it, and breast height is measured
+from there. It usually finds the tree, and reads its diameter less well.
 
 The recipe was already in demol_eval, wrapped in evaluation scaffolding and not
 callable from anywhere else. This is that recipe as an ordinary function, plus
 the one thing an isolated cloud needs that a plot does not: somewhere to put
 z = 0.
 
-Reached by any upload that is one tree rather than a stand.
+Reached through ``pipeline.main`` with ``input_mode="single_tree"``, which the
+CLI, the API and the web viewer all pass on. The caller always says which mode
+it wants; nothing here or there guesses it from the points.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import math
+from dataclasses import dataclass, field
+from numbers import Integral, Real
 from typing import Literal
 
 import numpy as np
@@ -29,8 +32,23 @@ GROUND_BIN_M = 0.05
 #: before its floor counts as ground rather than as a stray return.
 GROUND_MIN_SHARE = 0.0005
 GROUND_MIN_POINTS = 5
+# Allow about 64 bytes/bin (6.4 MB at this cap) for float64 edges, histogram
+# counts/cumulative counts, populated indices and temporary bin masks. Input
+# arrays and NumPy's point-dependent histogram scratch are additional, so this
+# only bounds the extent-driven allocation, not whole-process memory.
+MAX_GROUND_BINS = 100_000
 
 ExclusionReason = Literal["EMPTY_CLOUD", "WOOD_EMPTY", "QSM_INVALID", "QSM_LOW_FIT_QUALITY"]
+
+#: Where this recipe departs from provenance.ALGORITHM_MAP, which describes the
+#: plot path. Skipped steps are named rather than left out, so a reader can tell
+#: "did not run" from "was not recorded".
+ALGORITHMS = {
+    "ground_segmentation": "not_run",
+    "height_normalization": "lowest_populated_bin_shift",
+    "chm": "not_run",
+    "tree_segmentation": "not_run",
+}
 
 
 @dataclass(frozen=True)
@@ -48,6 +66,12 @@ class SingleTreeResult:
     wood_point_count: int
     carbon: allometric.CarbonResult | None
     excluded_reason: ExclusionReason | None = None
+    crown_resolved_fraction: float | None = None
+    #: Wood/leaf class of every input point, in input order - the labels the
+    #: numbers above were taken from, so a picture can be drawn from them
+    #: instead of from a second segmenter pass. Kept when the tree is excluded:
+    #: it was still seen. None only for an empty cloud.
+    labels: np.ndarray | None = field(default=None, repr=False, compare=False)
 
     @property
     def measured(self) -> bool:
@@ -76,14 +100,46 @@ def estimate_ground_datum(
     Taking the floor of the lowest *populated* bin keeps the accuracy and drops
     the brittleness: 0.837 cm clean, 0.839 cm with the ghost return, all 21
     still measured.
+
+    Invalid parameters, nonfinite heights and more than MAX_GROUND_BINS bins
+    are refused before allocating the histogram edges.
     """
+    if (
+        isinstance(bin_m, bool)
+        or not isinstance(bin_m, Real)
+        or not math.isfinite(bin_m)
+        or bin_m <= 0
+    ):
+        raise ValueError("bin_m must be a finite positive number")
+    bin_m = float(bin_m)
+    if not isinstance(min_share, Real) or not math.isfinite(min_share) or not 0 <= min_share <= 1:
+        raise ValueError("min_share must be finite and between 0 and 1")
+    if isinstance(min_points, bool) or not isinstance(min_points, Integral) or min_points < 1:
+        raise ValueError("min_points must be a positive integer")
+    z = np.asarray(z)
+    if z.ndim != 1:
+        raise ValueError(f"Expected a one-dimensional height array, got {z.shape}")
+    if z.dtype.kind not in "iuf" or not np.isfinite(z).all():
+        raise ValueError("Heights must be finite real numbers")
     if len(z) == 0:
         raise ValueError("cannot estimate a ground datum from an empty cloud")
     low, high = float(np.min(z)), float(np.max(z))
     if high - low < bin_m:
         return low
 
-    edges = np.arange(low, high + bin_m, bin_m)
+    stop = high + bin_m
+    edge_extent = (stop - low) / bin_m
+    if not math.isfinite(stop) or not math.isfinite(edge_extent):
+        raise ValueError("Ground histogram extent is not finite at this bin_m")
+    if stop <= high or low + bin_m <= low:
+        raise ValueError("bin_m cannot be represented at this height offset")
+    # np.arange uses ceil((stop - start) / step) edges; histogram bins are one
+    # fewer. Count exactly that padded range, including the final edge.
+    n_bins = math.ceil(edge_extent) - 1
+    if n_bins > MAX_GROUND_BINS:
+        raise ValueError(f"Ground histogram exceeds the {MAX_GROUND_BINS}-bin budget")
+
+    edges = np.arange(low, stop, bin_m)
     counts, _ = np.histogram(z, bins=edges)
     needed = max(min_points, int(min_share * len(z)))
     populated = np.nonzero(counts >= needed)[0]
@@ -157,17 +213,22 @@ def measure_single_tree(
     labels = segmenter.segment(normalised)
     wood = normalised[labels == wood_leaf_separation.WOOD]
     if len(wood) == 0:
-        return excluded("WOOD_EMPTY", ground_datum_m=datum)
+        return excluded("WOOD_EMPTY", ground_datum_m=datum, labels=labels)
 
     measurement = qsm.compute_qsm(wood, seed=seed)
     if measurement.dbh_cm <= 0 or measurement.height_m <= 0:
-        return excluded("QSM_INVALID", ground_datum_m=datum, wood_point_count=len(wood))
+        return excluded(
+            "QSM_INVALID", ground_datum_m=datum, wood_point_count=len(wood), labels=labels
+        )
     if measurement.model_quality < qsm.MIN_DBH_FIT_QUALITY:
         # Same bar as the plot path. A circle that does not describe the stem
         # produces a diameter, and reporting it is how one tree contributes a
         # 90 cm error to a cohort whose typical error is about 1 cm.
         return excluded(
-            "QSM_LOW_FIT_QUALITY", ground_datum_m=datum, wood_point_count=len(wood)
+            "QSM_LOW_FIT_QUALITY",
+            ground_datum_m=datum,
+            wood_point_count=len(wood),
+            labels=labels,
         )
 
     carbon = allometric.calculate_carbon(
@@ -187,4 +248,6 @@ def measure_single_tree(
         point_count=len(points),
         wood_point_count=len(wood),
         carbon=carbon,
+        crown_resolved_fraction=measurement.crown_resolved_fraction,
+        labels=labels,
     )

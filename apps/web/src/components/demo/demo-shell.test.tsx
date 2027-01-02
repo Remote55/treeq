@@ -79,19 +79,22 @@ describe('DemoShell frozen evidence result', () => {
     );
 
     expect(markup).toContain('FROZEN EVIDENCE — NOT A LIVE RUN');
-    expect(markup).toContain('ต้นไม้ที่ตรวจพบ 5');
+    expect(markup).toContain('ต้นไม้ที่ตรวจพบ 3');
     expect(markup).toContain('ต้นไม้ที่คำนวณสำเร็จ 3');
-    expect(markup).toContain('ไม่รวมผล 2');
+    expect(markup).toContain('ไม่รวมผล 0');
     // Hardcoded on purpose. Reading these from the manifest would make the
     // test pass whatever the manifest said; typed out, changing the published
-    // figure costs somebody a deliberate edit. It has moved twice:
+    // figure costs somebody a deliberate edit. It has moved three times:
     //   1,289.74 / 4,729.06 -> 1,295.17 / 4,748.95
     //     the ground estimator stopped putting the floor up the trunk
     //   1,295.17 / 4,748.95 -> 1,035.93 / 3,798.38
     //     the artefacts were regenerated after 8cf3058 replaced five air-dry
     //     wood densities with basic ones, which is the quantity Chave takes
-    expect(markup).toContain('1,035.93 kg C');
-    expect(markup).toContain('3,798.38 kg CO₂e');
+    //   1,035.93 / 3,798.38 -> 1,036.16 / 3,799.27
+    //     trees are found from their stems and circles chosen by distance. The
+    //     plot holds three trees; it used to report five and discard two
+    expect(markup).toContain('1,036.16 kg C');
+    expect(markup).toContain('3,799.27 kg CO₂e');
   });
 
   it('guides the judge through the five evidence stages', () => {

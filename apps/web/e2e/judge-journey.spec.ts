@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
 import { expect, test, type Page } from '@playwright/test';
 
 /**
@@ -9,6 +12,16 @@ import { expect, test, type Page } from '@playwright/test';
  * survive their hash check when fetched over HTTP, or that a landmark is where a
  * keyboard user lands. That is the whole reason this file is worth its runtime.
  */
+
+/**
+ * The published result. The counts were typed in here as 5, 3 and 2, and stayed
+ * that way after the demo was sealed again with three trees.
+ */
+const published: {
+  summary: { detected_trees: number; measured_trees: number; excluded_trees: number };
+} = JSON.parse(readFileSync(path.resolve(__dirname, '../public/demo/result.json'), 'utf8'));
+const { detected_trees: detected, measured_trees: measured, excluded_trees: excluded } =
+  published.summary;
 
 const ROUTES = ['/', '/demo', '/login', '/signup', '/dashboard/viewer'] as const;
 
@@ -69,9 +82,9 @@ test.describe('frozen evidence route', () => {
   test('passes artifact verification and shows the reconciled counts', async ({ page }) => {
     await expect(page.getByText('loading failed')).toHaveCount(0);
 
-    await expect(page.getByText('ต้นไม้ที่ตรวจพบ 5')).toBeVisible();
-    await expect(page.getByText('ต้นไม้ที่คำนวณสำเร็จ 3')).toBeVisible();
-    await expect(page.getByText('ไม่รวมผล 2')).toBeVisible();
+    await expect(page.getByText(`ต้นไม้ที่ตรวจพบ ${detected}`)).toBeVisible();
+    await expect(page.getByText(`ต้นไม้ที่คำนวณสำเร็จ ${measured}`)).toBeVisible();
+    await expect(page.getByText(`ไม่รวมผล ${excluded}`)).toBeVisible();
   });
 
   test('labels the measured count as calculated rather than as a tree total', async ({ page }) => {
@@ -98,19 +111,20 @@ test.describe('frozen evidence route', () => {
     await expect(page.getByText('อ้างอิงการประมวลผลผ่าน tlsep')).toBeVisible();
   });
 
-  // Scoped to the table body. A page-wide text match counted four READYs,
-  // because the reliability panel reports the web server as READY too - a real
-  // label, not a duplicate, and one this assertion has no business measuring.
-  test('explains every excluded tree instead of leaving a gap in the ids', async ({ page }) => {
+  // Scoped to the table body, so a label elsewhere on the page that happens to
+  // use the same word is not counted as a tree.
+  test('lists every detected tree, leaving no gap in the ids', async ({ page }) => {
     const body = page.locator('table tbody');
-    await expect(body.locator('tr')).toHaveCount(5);
-    await expect(body.getByText('EXCLUDED')).toHaveCount(2);
-    await expect(body.getByText('READY')).toHaveCount(3);
+    await expect(body.locator('tr')).toHaveCount(detected);
+    await expect(body.getByText('EXCLUDED')).toHaveCount(excluded);
+    await expect(body.getByText('REPORTED')).toHaveCount(measured);
 
-    // Ids run 1..5 with nothing missing, which is the point of listing the
-    // excluded rows inline in the first place.
+    // Excluded rows are listed inline so that no id goes missing. The sealed
+    // demo excludes none today; live-upload.spec.ts shows one that does.
     const ids = await body.locator('th[scope="row"]').allInnerTexts();
-    expect(ids.map((value) => value.trim())).toEqual(['1', '2', '3', '4', '5']);
+    expect(ids.map((value) => value.trim())).toEqual(
+      Array.from({ length: detected }, (_, index) => String(index + 1)),
+    );
   });
 
   test('offers only PLY, matching what demo mode enforces', async ({ page }) => {
@@ -242,7 +256,7 @@ test.describe('results workspace', () => {
   test('a raw scan says it is unclassified instead of showing a class legend', async ({ page }) => {
     await openFixture(page, false);
 
-    await expect(page.getByText('ยังไม่มีข้อมูลแยกลำต้น', { exact: false })).toBeVisible();
+    await expect(page.getByText('ไฟล์นี้ไม่มีป้ายกำกับลำต้น', { exact: false })).toBeVisible();
     await expect(page.getByText('ยังไม่ได้แยกลำต้น/ใบ', { exact: false })).toBeVisible();
     // The legend names three classes; none of them may be on screen here.
     await expect(page.getByText('(WOOD)')).toHaveCount(0);
@@ -256,19 +270,20 @@ test.describe('results workspace', () => {
     await expect(page.getByText('(WOOD)')).toBeVisible();
     await expect(page.getByText('(LEAF)')).toBeVisible();
     await expect(page.getByText('(GROUND)')).toBeVisible();
-    await expect(page.getByText('ยังไม่มีข้อมูลแยกลำต้น', { exact: false })).toHaveCount(0);
+    await expect(page.getByText('ไฟล์นี้ไม่มีป้ายกำกับลำต้น', { exact: false })).toHaveCount(0);
   });
 
-  // /upload/analyze returns segmented_cloud_id and the viewer fetches that
-  // cloud, so offering to colour the picture is a promise the API keeps. It was
-  // not always: this note used to commit only to numbers, because the response
-  // carried no cloud and the view could not change.
-  test('offers the colouring the pipeline delivers', async ({ page }) => {
+  // The note used to say that pressing analyse would colour the picture in. A
+  // finished run can come back without a usable cloud, so the note now describes
+  // the file on screen and promises nothing. The unit test for the stage holds
+  // the same line; this one holds it where a visitor reads it.
+  test('describes an unlabelled file without promising to colour it', async ({ page }) => {
     await openFixture(page, false);
 
-    const note = page.getByText('ไฟล์นี้เก็บเฉพาะพิกัด', { exact: false });
+    const note = page.getByText('ไฟล์นี้ไม่มีป้ายกำกับลำต้น', { exact: false });
     await expect(note).toBeVisible();
-    await expect(note).toContainText('ระบายสีให้');
+    await expect(note).toContainText('จึงแสดงเป็นสีเดียว');
+    await expect(page.getByText('ระบายสีให้', { exact: false })).toHaveCount(0);
   });
 
   // The map page and its three gates lived here. The supervisor asked for the

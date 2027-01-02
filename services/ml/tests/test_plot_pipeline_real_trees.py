@@ -2,8 +2,7 @@
 
 test_synthetic_pipeline.py already covers these stages, but against clouds this
 repository generates: trunks are cylinders and crowns are blobs, so it checks
-that the pipeline finds cylinders and blobs. Its tolerances say as much —
-watershed passes while detecting three times the true tree count, and DBH
+that the pipeline finds cylinders and blobs. Its tolerances say as much — DBH
 passes at 40% error.
 
 Here the trees are real TLS scans with tape-measured DBH and height, dropped at
@@ -102,16 +101,10 @@ class Plot:
         self.normalised = height_normalization.normalize_height_array(
             self.points, self.ground_mask
         )
-        chm, transform = canopy_height_model.compute_chm_array(
+        self.chm, _ = canopy_height_model.compute_chm_array(
             self.normalised, resolution=0.5, min_height=0.5
         )
-        self.chm = chm
-        labels_2d = tree_segmentation.watershed_segmentation(
-            chm, min_height=3.0, min_distance=5
-        )
-        self.tree_ids = tree_segmentation.assign_points_to_trees(
-            self.normalised, labels_2d, transform, min_height=0.2
-        )
+        self.tree_ids = tree_segmentation.segment_trees(self.normalised, min_height=0.2)
         self.clouds = tree_segmentation.extract_tree_points(self.normalised, self.tree_ids)
 
 
@@ -167,7 +160,7 @@ class TestStage3Chm:
 @needs_data
 class TestStage4Segmentation:
     def test_finds_exactly_the_trees_that_are_there(self, plot):
-        """Exactly. The synthetic suite accepts up to three times the truth."""
+        """Exactly: one tree too many is as wrong as one too few."""
         assert len(plot.clouds) == len(TREES)
 
     def test_each_segment_is_one_tree(self, plot):

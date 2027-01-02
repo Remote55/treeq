@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createDemoApiClient, DemoApiError } from './demo-api';
 import type { RuntimeCredentials } from './demo-runtime';
+import fixtures from '../../../../contracts/fixtures/legacy-analysis-v1.json';
 
 const credentials: RuntimeCredentials = {
   endpoint: 'https://green-tree.trycloudflare.com',
@@ -67,13 +68,17 @@ describe('createDemoApiClient().analyze', () => {
   it('reports upload and processing phases while sending the token only as a header', async () => {
     const opened: string[] = [];
     const sentHeaders = new Map<string, string>();
+    const sentForms: FormData[] = [];
     class FakeXmlHttpRequest {
       readonly upload = { onload: null as (() => void) | null };
       status = 200;
       responseText = JSON.stringify({
-        metadata: { pipeline_version: 'tlsep-v1' },
-        summary: {},
-        trees: [],
+        ...fixtures.base,
+        metadata: {
+          ...fixtures.base.metadata,
+          pipeline_version: 'tlsep-v1',
+          input_mode: 'single_tree',
+        },
       });
       onload: (() => void) | null = null;
       onerror: (() => void) | null = null;
@@ -84,7 +89,8 @@ describe('createDemoApiClient().analyze', () => {
       setRequestHeader(name: string, value: string) {
         sentHeaders.set(name, value);
       }
-      send() {
+      send(form: FormData) {
+        sentForms.push(form);
         this.upload.onload?.();
         this.onload?.();
       }
@@ -93,7 +99,8 @@ describe('createDemoApiClient().analyze', () => {
 
     const phases: string[] = [];
     const result = await createDemoApiClient(credentials).analyze(
-      new File(['point-cloud'], 'plot.ply'),
+      new File(['point-cloud'], 'tree.ply'),
+      'single_tree',
       (phase) => phases.push(phase),
     );
 
@@ -101,6 +108,7 @@ describe('createDemoApiClient().analyze', () => {
     expect(opened[0]).not.toContain(credentials.token);
     expect(sentHeaders.get('X-TreeQ-Demo-Token')).toBe(credentials.token);
     expect(phases).toEqual(['uploading', 'processing']);
+    expect(sentForms.map((form) => form.get('input_mode'))).toEqual(['single_tree']);
     expect(result.metadata.pipeline_version).toBe('tlsep-v1');
   });
 
@@ -121,10 +129,48 @@ describe('createDemoApiClient().analyze', () => {
     vi.stubGlobal('XMLHttpRequest', FailedXmlHttpRequest);
 
     await expect(
-      createDemoApiClient(credentials).analyze(new File(['x'], 'plot.ply'), () => undefined),
+      createDemoApiClient(credentials).analyze(new File(['x'], 'plot.ply'), 'plot', () => undefined),
     ).rejects.toBeInstanceOf(DemoApiError);
     await expect(
-      createDemoApiClient(credentials).analyze(new File(['x'], 'plot.ply'), () => undefined),
+      createDemoApiClient(credentials).analyze(new File(['x'], 'plot.ply'), 'plot', () => undefined),
     ).rejects.not.toThrow(credentials.token);
   });
+
+  it.each(['{}', 'null', JSON.stringify({
+    ...fixtures.base, summary: { ...fixtures.base.summary, total_trees: 99 },
+  })])('rejects malformed successful XHR responses', async (responseText) => {
+    class InvalidResponse {
+      readonly upload = { onload: null as (() => void) | null };
+      status = 200;
+      responseText = responseText;
+      onload: (() => void) | null = null;
+      open() {}
+      setRequestHeader() {}
+      send() { this.onload?.(); }
+    }
+    vi.stubGlobal('XMLHttpRequest', InvalidResponse);
+    await expect(createDemoApiClient(credentials).analyze(new File(['x'], 'plot.ply'), 'plot', () => {}))
+      .rejects.toThrow('Analysis response was invalid.');
+  });
+
+  // An API from before the field ignores it, runs the plot path and answers 200.
+  it.each([undefined, null, 'plot'])(
+    'refuses a single-tree answer that was measured as %s', async (input_mode) => {
+      class MeasuredAsAPlot {
+        readonly upload = { onload: null as (() => void) | null };
+        status = 200;
+        responseText = JSON.stringify({
+          ...fixtures.base, metadata: { ...fixtures.base.metadata, input_mode },
+        });
+        onload: (() => void) | null = null;
+        open() {}
+        setRequestHeader() {}
+        send() { this.onload?.(); }
+      }
+      vi.stubGlobal('XMLHttpRequest', MeasuredAsAPlot);
+      await expect(
+        createDemoApiClient(credentials).analyze(new File(['x'], 'tree.ply'), 'single_tree', () => {}),
+      ).rejects.toThrow('Analysis response was invalid.');
+    },
+  );
 });

@@ -13,12 +13,14 @@
 - Baseline: `tlsep` — **Implemented**.
 - PointNet++: **Experimental**, not promoted; reviewed evidence never changes the default automatically.
 - Wan 2021 held-out: Wood IoU `0.418`, Leaf IoU `0.808`, Mean IoU `0.613`, accuracy `0.831`. The held-out loader was also used for best-epoch selection.
-- Demol isolated-tree validation (65 trees): DBH MAE `0.898318 cm`; Volume MAPE `11.520556%`. This is not an eight-stage or carbon validation.
-- Cameroon destructive tropical validation (61 trees, 60 measurable): DBH MAE `1.369868 cm` over the `27` trees the shipped gate passes, `33` refused; ungated DBH MAE `11.254575 cm` over all `60` measurable trees when forced to answer. This cohort mean is not an upper bound on individual-tree error.
-- Cameroon field-geometry allometric AGB, scored against harvested mass: Chave 2014 median APE `13.999223%` against T-VER `20.850468%`. The Chave median paired APE difference (cloud geometry minus field geometry) is `5.800567` percentage points, not a causal error decomposition. These clouds arrive leaf-stripped and are single trees, so this validates neither stage 5 nor stages 1-4, and Cameroon is not Thailand.
+- What an uploaded single-tree file returns, at 200,000 points: DBH MAE `1.00102 cm` over `61` of `65` Belgian trees and DBH MAE `1.465556 cm` over `27` of `61` tropical ones; the rest get no diameter. The two lines below measure the same trees on 20,000 points.
+- Demol isolated-tree validation (65 trees): DBH MAE `0.970622 cm` over the `61` trees the shipped gate passes; ungated DBH MAE `1.261823 cm` and Volume MAPE `12.709844%` over all `65`. This is not an eight-stage or carbon validation.
+- Cameroon destructive tropical validation (61 trees, 60 measurable): DBH MAE `1.256633 cm` over the `27` trees the shipped gate passes, `33` refused; ungated DBH MAE `12.422155 cm` over all `60` measurable trees when forced to answer. This cohort mean is not an upper bound on individual-tree error.
+- Cameroon field-geometry allometric AGB, scored against harvested mass: Chave 2014 median APE `13.999223%` against T-VER `20.850468%`. The Chave median paired APE difference (cloud geometry minus field geometry) is `11.625593` percentage points, not a causal error decomposition. These clouds arrive leaf-stripped and are single trees, so this validates neither stage 5 nor stages 1-4, and Cameroon is not Thailand.
+- FOR-instance V2 forest plots: `815` of `1654` trees found in `29` plots, precision `0.661`; mean F1 over the `9` collections `0.6068`, but only `0.2857` in the one tropical collection (`24` trees). `5` trees got a diameter, and there is no field diameter to check those against.
 - Independent PointNet review: verdict `FAIL_METRICS`; candidate/baseline external macro Wood IoU `0.23728726507501768`/`0.1958779956856453`.
 - Independent downstream candidate/baseline: DBH MAE `1.1591405814498605`/`1.1339476465903928` cm; Height MAE `0.9508502244897976`/`0.5433234000000015` m; Volume MAPE `21.74924193798788`/`18.928262273343613`%; measurable trees `49`/`65`.
-- Deterministic core demo: `3` trees, `1036.09 kg C`, `3798.99 kg CO2e`; analyzed commit `8cf3058c1f61` with a clean worktree.
+- Deterministic core demo: `3` trees, `1036.29 kg C`, `3799.74 kg CO2e`; analyzed commit `d9484bf1a780` with a clean worktree.
 - Species classification: **Stub**. Carbon stock/CO2e estimates are not certified credits.
 <!-- TREEQ_TRUTH_END -->
 

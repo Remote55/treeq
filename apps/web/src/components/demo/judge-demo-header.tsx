@@ -1,4 +1,5 @@
 import Image from 'next/image';
+import Link from 'next/link';
 
 import { VISUAL_ASSETS } from '../../lib/visual-assets';
 import type { DemoModeState } from '../../lib/demo-mode';
@@ -12,12 +13,12 @@ export function JudgeDemoHeader({ state }: { state: Exclude<DemoModeState, { kin
   return (
     <header className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-4">
-        <a
+        <Link
           href="/"
           className="focus-ring rounded-sm font-medium uppercase tracking-[0.08em] text-forest-ink"
         >
           TreeQ Carbon
-        </a>
+        </Link>
         <p className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-canopy">
           Judge Demo · reliable evidence path
         </p>

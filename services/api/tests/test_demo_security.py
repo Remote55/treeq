@@ -1,7 +1,8 @@
 """Security contract for the ephemeral judge-demo API surface."""
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import JSONResponse
 from httpx import ASGITransport, AsyncClient
 
 from app.core.config import settings
@@ -141,3 +142,171 @@ async def test_demo_guard_rate_limits_authenticated_uploads_per_client(monkeypat
     assert limited.status_code == 429
     assert limited.json() == {"detail": "Too many requests"}
     assert token not in limited.text
+
+
+async def _call_run_v2_guard(monkeypatch, headers, chunks, *, run_v2_enabled=True):
+    monkeypatch.setattr(settings, "TREEQ_DEMO_MODE", True)
+    monkeypatch.setattr(settings, "TREEQ_RUN_V2_ENABLED", run_v2_enabled, raising=False)
+    monkeypatch.setattr(settings, "TREEQ_DEMO_TOKEN", "a" * 64)
+    monkeypatch.setattr(settings, "RUN_V2_MAX_UPLOAD_BYTES", 1)
+    consumed = 0
+    app_entered = False
+    messages = iter(chunks)
+
+    async def receive():
+        nonlocal consumed
+        message = next(messages, {"type": "http.request", "body": b"", "more_body": False})
+        consumed += 1
+        return message
+
+    async def send(_scope, _receive, respond):
+        nonlocal app_entered
+        app_entered = True
+        try:
+            while (await _receive()).get("more_body", False):
+                pass
+        except HTTPException as exc:
+            await JSONResponse({"detail": exc.detail}, status_code=exc.status_code)(
+                _scope, _receive, respond
+            )
+            return
+        await JSONResponse({"accepted": True})(_scope, _receive, respond)
+
+    sent = []
+
+    async def collect(message):
+        sent.append(message)
+
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "path": "/api/v1/runs/analyze",
+        "headers": [(b"x-treeq-demo-token", b"a" * 64), *headers],
+        "client": ("127.0.0.1", 1234),
+    }
+    guard = DemoGuardMiddleware(send)
+    await guard(scope, receive, collect)
+    start = next(message for message in sent if message["type"] == "http.response.start")
+    return start["status"], consumed, app_entered
+
+
+@pytest.mark.asyncio
+async def test_disabled_run_v2_is_rejected_before_body_is_read(monkeypatch):
+    status, consumed, app_entered = await _call_run_v2_guard(
+        monkeypatch, [(b"content-length", b"999999999")], [], run_v2_enabled=False
+    )
+
+    assert status == 404
+    assert consumed == 0
+    assert not app_entered
+
+
+@pytest.mark.asyncio
+async def test_run_v2_declared_oversize_is_rejected_before_multipart_parse(monkeypatch):
+    status, consumed, app_entered = await _call_run_v2_guard(
+        monkeypatch, [(b"content-length", str(1 + 500 * 1024).encode("ascii"))], []
+    )
+
+    assert status == 413
+    assert consumed == 0
+    assert not app_entered
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        [(b"content-length", b"not-a-number")],
+        [(b"content-length", b"0"), (b"content-length", b"0")],
+    ],
+    ids=["malformed", "duplicate"],
+)
+@pytest.mark.asyncio
+async def test_run_v2_invalid_content_length_is_rejected_before_body_read(monkeypatch, headers):
+    status, consumed, app_entered = await _call_run_v2_guard(monkeypatch, headers, [])
+
+    assert status == 400
+    assert consumed == 0
+    assert not app_entered
+
+
+@pytest.mark.asyncio
+async def test_run_v2_stream_without_content_length_is_counted_as_it_arrives(monkeypatch):
+    status, consumed, app_entered = await _call_run_v2_guard(
+        monkeypatch,
+        [],
+        [
+            {"type": "http.request", "body": b"a" * 65536, "more_body": True},
+            {"type": "http.request", "body": b"b" * 65538, "more_body": True},
+            {"type": "http.request", "body": b"c", "more_body": False},
+        ],
+    )
+
+    assert status == 413
+    assert consumed == 2
+    assert app_entered
+
+
+@pytest.mark.parametrize("oversize", [False, True], ids=["valid-multipart", "oversize-stream"])
+@pytest.mark.asyncio
+async def test_run_v2_stream_limit_survives_fastapi_multipart_parsing(monkeypatch, oversize):
+    """The receive-layer exception must survive the real multipart/error stack.
+
+    A synthetic downstream that catches HTTPException itself cannot prove this.
+    The small control also catches a guard that rejects every streamed body.
+    """
+    monkeypatch.setattr(settings, "TREEQ_DEMO_MODE", True)
+    monkeypatch.setattr(settings, "TREEQ_RUN_V2_ENABLED", True)
+    monkeypatch.setattr(settings, "TREEQ_DEMO_TOKEN", "a" * 64)
+    monkeypatch.setattr(settings, "RUN_V2_MAX_UPLOAD_BYTES", 1)
+    isolated_app = FastAPI()
+    isolated_app.add_middleware(DemoGuardMiddleware)
+    endpoint_entered = False
+    closing_chunk_consumed = False
+
+    @isolated_app.post("/api/v1/runs/analyze")
+    async def accept_parsed_upload(file: UploadFile = File(...), request_json: str = Form(...)):
+        nonlocal endpoint_entered
+        endpoint_entered = True
+        return {"file_bytes": len(await file.read()), "request_json": request_json}
+
+    async def multipart_stream():
+        nonlocal closing_chunk_consumed
+        yield (
+            b'--treeq-test\r\nContent-Disposition: form-data; name="request_json"\r\n\r\n{}\r\n'
+            b'--treeq-test\r\nContent-Disposition: form-data; name="file"; filename="tree.ply"\r\n'
+            b"Content-Type: application/octet-stream\r\n\r\n"
+        )
+        if oversize:
+            # Two file chunks alone exceed the 1-byte file + 128-KiB body budget.
+            yield b"x" * 65536
+            yield b"x" * 65538
+        else:
+            yield b"x"
+        closing_chunk_consumed = True
+        yield b"\r\n--treeq-test--\r\n"
+
+    async with AsyncClient(
+        transport=ASGITransport(app=isolated_app), base_url="http://test"
+    ) as isolated_client:
+        request = isolated_client.build_request(
+            "POST",
+            "/api/v1/runs/analyze",
+            headers={
+                "X-TreeQ-Demo-Token": "a" * 64,
+                "Content-Type": "multipart/form-data; boundary=treeq-test",
+            },
+            content=multipart_stream(),
+        )
+        assert "content-length" not in request.headers
+        response = await isolated_client.send(request)
+
+    if oversize:
+        assert response.status_code == 413
+        assert response.json() == {"detail": "Upload too large"}
+        assert not endpoint_entered
+        assert not closing_chunk_consumed
+    else:
+        assert response.status_code == 200
+        assert response.json() == {"file_bytes": 1, "request_json": "{}"}
+        assert endpoint_entered
+        assert closing_chunk_consumed

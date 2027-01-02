@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from app.core.config import settings
+from app.schemas.analyze import InputMode
 
 # repo layout: services/api/app/services/pipeline_runner.py -> <repo>/services/ml
 _DEFAULT_ML_DIR = Path(__file__).resolve().parents[3] / "ml"
@@ -99,6 +100,7 @@ def probe_pipeline_runtime(timeout: int = 30) -> str:
 def run_pipeline(
     input_path: str | Path,
     *,
+    input_mode: InputMode = "plot",
     backend: str = "tlsep",
     species: str | None = None,
     segmented_ply_out: str | Path | None = None,
@@ -107,6 +109,8 @@ def run_pipeline(
     """Process a point-cloud file via the ML CLI; return the result JSON dict.
 
     Args:
+        input_mode: whether the file is a whole plot or one tree. Always passed
+            on and never inferred; see the upload route for what a wrong one does.
         segmented_ply_out: where the pipeline should write the plot-wide
             wood/leaf/ground cloud. The caller owns the path and decides whether
             the file appearing counts as success - a run can legitimately produce
@@ -122,7 +126,7 @@ def run_pipeline(
         cmd = [
             _ml_python(), "-m", "pipeline.main", "process",
             "--input", str(input_path), "--output", str(out_json),
-            "--backend", backend,
+            "--input-mode", input_mode, "--backend", backend,
         ]
         if species:
             cmd += ["--species", species]

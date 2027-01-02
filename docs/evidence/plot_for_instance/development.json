@@ -1,0 +1,2487 @@
+{
+ "schema_version": "1",
+ "document": "docs/ml/TREE_DETECTION.md",
+ "dataset_sha256": "35922130905565990be10dc1b635bde2c78c26252c005169b4f3667e2f8b0dda",
+ "plots": 66,
+ "final": "stems and tops",
+ "variants": {
+  "before": {
+   "mean_f1": 0.1947,
+   "lowest_f1": 0.0259,
+   "highest_f1": 0.7111,
+   "pooled": {
+    "reference_trees": 4335,
+    "segments": 780,
+    "matched": 298,
+    "precision": 0.3821,
+    "recall": 0.0687,
+    "f1": 0.1165
+   },
+   "by_collection": {
+    "BlueCat": {
+     "reference_trees": 728,
+     "segments": 45,
+     "matched": 10,
+     "precision": 0.2222,
+     "recall": 0.0137,
+     "f1": 0.0259
+    },
+    "CULS": {
+     "reference_trees": 27,
+     "segments": 18,
+     "matched": 16,
+     "precision": 0.8889,
+     "recall": 0.5926,
+     "f1": 0.7111
+    },
+    "NIBIO": {
+     "reference_trees": 414,
+     "segments": 92,
+     "matched": 50,
+     "precision": 0.5435,
+     "recall": 0.1208,
+     "f1": 0.1976
+    },
+    "NIBIO2": {
+     "reference_trees": 2222,
+     "segments": 348,
+     "matched": 154,
+     "precision": 0.4425,
+     "recall": 0.0693,
+     "f1": 0.1198
+    },
+    "NIBIO_MLS": {
+     "reference_trees": 331,
+     "segments": 44,
+     "matched": 12,
+     "precision": 0.2727,
+     "recall": 0.0363,
+     "f1": 0.064
+    },
+    "RMIT": {
+     "reference_trees": 158,
+     "segments": 28,
+     "matched": 15,
+     "precision": 0.5357,
+     "recall": 0.0949,
+     "f1": 0.1613
+    },
+    "SCION": {
+     "reference_trees": 92,
+     "segments": 30,
+     "matched": 21,
+     "precision": 0.7,
+     "recall": 0.2283,
+     "f1": 0.3443
+    },
+    "TUWIEN": {
+     "reference_trees": 111,
+     "segments": 31,
+     "matched": 3,
+     "precision": 0.0968,
+     "recall": 0.027,
+     "f1": 0.0423
+    },
+    "Yuchen": {
+     "reference_trees": 252,
+     "segments": 144,
+     "matched": 17,
+     "precision": 0.1181,
+     "recall": 0.0675,
+     "f1": 0.0859
+    }
+   }
+  },
+  "before, edge treetops kept": {
+   "mean_f1": 0.1973,
+   "lowest_f1": 0.0284,
+   "highest_f1": 0.7111,
+   "pooled": {
+    "reference_trees": 4335,
+    "segments": 796,
+    "matched": 313,
+    "precision": 0.3932,
+    "recall": 0.0722,
+    "f1": 0.122
+   },
+   "by_collection": {
+    "BlueCat": {
+     "reference_trees": 728,
+     "segments": 48,
+     "matched": 11,
+     "precision": 0.2292,
+     "recall": 0.0151,
+     "f1": 0.0284
+    },
+    "CULS": {
+     "reference_trees": 27,
+     "segments": 18,
+     "matched": 16,
+     "precision": 0.8889,
+     "recall": 0.5926,
+     "f1": 0.7111
+    },
+    "NIBIO": {
+     "reference_trees": 414,
+     "segments": 93,
+     "matched": 52,
+     "precision": 0.5591,
+     "recall": 0.1256,
+     "f1": 0.2051
+    },
+    "NIBIO2": {
+     "reference_trees": 2222,
+     "segments": 359,
+     "matched": 165,
+     "precision": 0.4596,
+     "recall": 0.0743,
+     "f1": 0.1279
+    },
+    "NIBIO_MLS": {
+     "reference_trees": 331,
+     "segments": 45,
+     "matched": 13,
+     "precision": 0.2889,
+     "recall": 0.0393,
+     "f1": 0.0691
+    },
+    "RMIT": {
+     "reference_trees": 158,
+     "segments": 28,
+     "matched": 15,
+     "precision": 0.5357,
+     "recall": 0.0949,
+     "f1": 0.1613
+    },
+    "SCION": {
+     "reference_trees": 92,
+     "segments": 30,
+     "matched": 21,
+     "precision": 0.7,
+     "recall": 0.2283,
+     "f1": 0.3443
+    },
+    "TUWIEN": {
+     "reference_trees": 111,
+     "segments": 31,
+     "matched": 3,
+     "precision": 0.0968,
+     "recall": 0.027,
+     "f1": 0.0423
+    },
+    "Yuchen": {
+     "reference_trees": 252,
+     "segments": 144,
+     "matched": 17,
+     "precision": 0.1181,
+     "recall": 0.0675,
+     "f1": 0.0859
+    }
+   }
+  },
+  "before, no closing": {
+   "mean_f1": 0.1931,
+   "lowest_f1": 0.0285,
+   "highest_f1": 0.7111,
+   "pooled": {
+    "reference_trees": 4335,
+    "segments": 780,
+    "matched": 296,
+    "precision": 0.3795,
+    "recall": 0.0683,
+    "f1": 0.1157
+   },
+   "by_collection": {
+    "BlueCat": {
+     "reference_trees": 728,
+     "segments": 45,
+     "matched": 11,
+     "precision": 0.2444,
+     "recall": 0.0151,
+     "f1": 0.0285
+    },
+    "CULS": {
+     "reference_trees": 27,
+     "segments": 18,
+     "matched": 16,
+     "precision": 0.8889,
+     "recall": 0.5926,
+     "f1": 0.7111
+    },
+    "NIBIO": {
+     "reference_trees": 414,
+     "segments": 92,
+     "matched": 50,
+     "precision": 0.5435,
+     "recall": 0.1208,
+     "f1": 0.1976
+    },
+    "NIBIO2": {
+     "reference_trees": 2222,
+     "segments": 348,
+     "matched": 153,
+     "precision": 0.4397,
+     "recall": 0.0689,
+     "f1": 0.1191
+    },
+    "NIBIO_MLS": {
+     "reference_trees": 331,
+     "segments": 44,
+     "matched": 12,
+     "precision": 0.2727,
+     "recall": 0.0363,
+     "f1": 0.064
+    },
+    "RMIT": {
+     "reference_trees": 158,
+     "segments": 28,
+     "matched": 14,
+     "precision": 0.5,
+     "recall": 0.0886,
+     "f1": 0.1505
+    },
+    "SCION": {
+     "reference_trees": 92,
+     "segments": 30,
+     "matched": 21,
+     "precision": 0.7,
+     "recall": 0.2283,
+     "f1": 0.3443
+    },
+    "TUWIEN": {
+     "reference_trees": 111,
+     "segments": 31,
+     "matched": 3,
+     "precision": 0.0968,
+     "recall": 0.027,
+     "f1": 0.0423
+    },
+    "Yuchen": {
+     "reference_trees": 252,
+     "segments": 144,
+     "matched": 16,
+     "precision": 0.1111,
+     "recall": 0.0635,
+     "f1": 0.0808
+    }
+   }
+  },
+  "before, 1 m spacing": {
+   "mean_f1": 0.3517,
+   "lowest_f1": 0.0239,
+   "highest_f1": 0.9057,
+   "pooled": {
+    "reference_trees": 4335,
+    "segments": 2427,
+    "matched": 968,
+    "precision": 0.3988,
+    "recall": 0.2233,
+    "f1": 0.2863
+   },
+   "by_collection": {
+    "BlueCat": {
+     "reference_trees": 728,
+     "segments": 224,
+     "matched": 30,
+     "precision": 0.1339,
+     "recall": 0.0412,
+     "f1": 0.063
+    },
+    "CULS": {
+     "reference_trees": 27,
+     "segments": 26,
+     "matched": 24,
+     "precision": 0.9231,
+     "recall": 0.8889,
+     "f1": 0.9057
+    },
+    "NIBIO": {
+     "reference_trees": 414,
+     "segments": 184,
+     "matched": 146,
+     "precision": 0.7935,
+     "recall": 0.3527,
+     "f1": 0.4883
+    },
+    "NIBIO2": {
+     "reference_trees": 2222,
+     "segments": 874,
+     "matched": 586,
+     "precision": 0.6705,
+     "recall": 0.2637,
+     "f1": 0.3786
+    },
+    "NIBIO_MLS": {
+     "reference_trees": 331,
+     "segments": 119,
+     "matched": 63,
+     "precision": 0.5294,
+     "recall": 0.1903,
+     "f1": 0.28
+    },
+    "RMIT": {
+     "reference_trees": 158,
+     "segments": 102,
+     "matched": 50,
+     "precision": 0.4902,
+     "recall": 0.3165,
+     "f1": 0.3846
+    },
+    "SCION": {
+     "reference_trees": 92,
+     "segments": 84,
+     "matched": 53,
+     "precision": 0.631,
+     "recall": 0.5761,
+     "f1": 0.6023
+    },
+    "TUWIEN": {
+     "reference_trees": 111,
+     "segments": 146,
+     "matched": 5,
+     "precision": 0.0342,
+     "recall": 0.045,
+     "f1": 0.0389
+    },
+    "Yuchen": {
+     "reference_trees": 252,
+     "segments": 668,
+     "matched": 11,
+     "precision": 0.0165,
+     "recall": 0.0437,
+     "f1": 0.0239
+    }
+   }
+  },
+  "before, edge and 1 m spacing": {
+   "mean_f1": 0.35,
+   "lowest_f1": 0.0217,
+   "highest_f1": 0.8889,
+   "pooled": {
+    "reference_trees": 4335,
+    "segments": 2444,
+    "matched": 970,
+    "precision": 0.3969,
+    "recall": 0.2238,
+    "f1": 0.2862
+   },
+   "by_collection": {
+    "BlueCat": {
+     "reference_trees": 728,
+     "segments": 225,
+     "matched": 31,
+     "precision": 0.1378,
+     "recall": 0.0426,
+     "f1": 0.0651
+    },
+    "CULS": {
+     "reference_trees": 27,
+     "segments": 27,
+     "matched": 24,
+     "precision": 0.8889,
+     "recall": 0.8889,
+     "f1": 0.8889
+    },
+    "NIBIO": {
+     "reference_trees": 414,
+     "segments": 186,
+     "matched": 146,
+     "precision": 0.7849,
+     "recall": 0.3527,
+     "f1": 0.4867
+    },
+    "NIBIO2": {
+     "reference_trees": 2222,
+     "segments": 882,
+     "matched": 587,
+     "precision": 0.6655,
+     "recall": 0.2642,
+     "f1": 0.3782
+    },
+    "NIBIO_MLS": {
+     "reference_trees": 331,
+     "segments": 121,
+     "matched": 63,
+     "precision": 0.5207,
+     "recall": 0.1903,
+     "f1": 0.2788
+    },
+    "RMIT": {
+     "reference_trees": 158,
+     "segments": 102,
+     "matched": 50,
+     "precision": 0.4902,
+     "recall": 0.3165,
+     "f1": 0.3846
+    },
+    "SCION": {
+     "reference_trees": 92,
+     "segments": 86,
+     "matched": 54,
+     "precision": 0.6279,
+     "recall": 0.587,
+     "f1": 0.6067
+    },
+    "TUWIEN": {
+     "reference_trees": 111,
+     "segments": 146,
+     "matched": 5,
+     "precision": 0.0342,
+     "recall": 0.045,
+     "f1": 0.0389
+    },
+    "Yuchen": {
+     "reference_trees": 252,
+     "segments": 669,
+     "matched": 10,
+     "precision": 0.0149,
+     "recall": 0.0397,
+     "f1": 0.0217
+    }
+   }
+  },
+  "before, ground filter": {
+   "mean_f1": 0.2045,
+   "lowest_f1": 0.0366,
+   "highest_f1": 0.7111,
+   "pooled": {
+    "reference_trees": 4335,
+    "segments": 701,
+    "matched": 309,
+    "precision": 0.4408,
+    "recall": 0.0713,
+    "f1": 0.1227
+   },
+   "by_collection": {
+    "BlueCat": {
+     "reference_trees": 728,
+     "segments": 36,
+     "matched": 14,
+     "precision": 0.3889,
+     "recall": 0.0192,
+     "f1": 0.0366
+    },
+    "CULS": {
+     "reference_trees": 27,
+     "segments": 18,
+     "matched": 16,
+     "precision": 0.8889,
+     "recall": 0.5926,
+     "f1": 0.7111
+    },
+    "NIBIO": {
+     "reference_trees": 414,
+     "segments": 92,
+     "matched": 49,
+     "precision": 0.5326,
+     "recall": 0.1184,
+     "f1": 0.1937
+    },
+    "NIBIO2": {
+     "reference_trees": 2222,
+     "segments": 350,
+     "matched": 153,
+     "precision": 0.4371,
+     "recall": 0.0689,
+     "f1": 0.119
+    },
+    "NIBIO_MLS": {
+     "reference_trees": 331,
+     "segments": 44,
+     "matched": 12,
+     "precision": 0.2727,
+     "recall": 0.0363,
+     "f1": 0.064
+    },
+    "RMIT": {
+     "reference_trees": 158,
+     "segments": 28,
+     "matched": 15,
+     "precision": 0.5357,
+     "recall": 0.0949,
+     "f1": 0.1613
+    },
+    "SCION": {
+     "reference_trees": 92,
+     "segments": 30,
+     "matched": 21,
+     "precision": 0.7,
+     "recall": 0.2283,
+     "f1": 0.3443
+    },
+    "TUWIEN": {
+     "reference_trees": 111,
+     "segments": 30,
+     "matched": 4,
+     "precision": 0.1333,
+     "recall": 0.036,
+     "f1": 0.0567
+    },
+    "Yuchen": {
+     "reference_trees": 252,
+     "segments": 73,
+     "matched": 25,
+     "precision": 0.3425,
+     "recall": 0.0992,
+     "f1": 0.1538
+    }
+   }
+  },
+  "stems and tops, no ground filter": {
+   "mean_f1": 0.5695,
+   "lowest_f1": 0.0485,
+   "highest_f1": 1.0,
+   "pooled": {
+    "reference_trees": 4335,
+    "segments": 4056,
+    "matched": 2247,
+    "precision": 0.554,
+    "recall": 0.5183,
+    "f1": 0.5356
+   },
+   "by_collection": {
+    "BlueCat": {
+     "reference_trees": 728,
+     "segments": 412,
+     "matched": 70,
+     "precision": 0.1699,
+     "recall": 0.0962,
+     "f1": 0.1228
+    },
+    "CULS": {
+     "reference_trees": 27,
+     "segments": 27,
+     "matched": 27,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "NIBIO": {
+     "reference_trees": 414,
+     "segments": 518,
+     "matched": 330,
+     "precision": 0.6371,
+     "recall": 0.7971,
+     "f1": 0.7082
+    },
+    "NIBIO2": {
+     "reference_trees": 2222,
+     "segments": 2199,
+     "matched": 1363,
+     "precision": 0.6198,
+     "recall": 0.6134,
+     "f1": 0.6166
+    },
+    "NIBIO_MLS": {
+     "reference_trees": 331,
+     "segments": 260,
+     "matched": 230,
+     "precision": 0.8846,
+     "recall": 0.6949,
+     "f1": 0.7783
+    },
+    "RMIT": {
+     "reference_trees": 158,
+     "segments": 144,
+     "matched": 107,
+     "precision": 0.7431,
+     "recall": 0.6772,
+     "f1": 0.7086
+    },
+    "SCION": {
+     "reference_trees": 92,
+     "segments": 91,
+     "matched": 71,
+     "precision": 0.7802,
+     "recall": 0.7717,
+     "f1": 0.776
+    },
+    "TUWIEN": {
+     "reference_trees": 111,
+     "segments": 80,
+     "matched": 35,
+     "precision": 0.4375,
+     "recall": 0.3153,
+     "f1": 0.3665
+    },
+    "Yuchen": {
+     "reference_trees": 252,
+     "segments": 325,
+     "matched": 14,
+     "precision": 0.0431,
+     "recall": 0.0556,
+     "f1": 0.0485
+    }
+   }
+  },
+  "watershed 1 m": {
+   "mean_f1": 0.3546,
+   "lowest_f1": 0.0398,
+   "highest_f1": 0.8889,
+   "pooled": {
+    "reference_trees": 4335,
+    "segments": 2093,
+    "matched": 977,
+    "precision": 0.4668,
+    "recall": 0.2254,
+    "f1": 0.304
+   },
+   "by_collection": {
+    "BlueCat": {
+     "reference_trees": 728,
+     "segments": 198,
+     "matched": 31,
+     "precision": 0.1566,
+     "recall": 0.0426,
+     "f1": 0.067
+    },
+    "CULS": {
+     "reference_trees": 27,
+     "segments": 27,
+     "matched": 24,
+     "precision": 0.8889,
+     "recall": 0.8889,
+     "f1": 0.8889
+    },
+    "NIBIO": {
+     "reference_trees": 414,
+     "segments": 185,
+     "matched": 145,
+     "precision": 0.7838,
+     "recall": 0.3502,
+     "f1": 0.4841
+    },
+    "NIBIO2": {
+     "reference_trees": 2222,
+     "segments": 871,
+     "matched": 587,
+     "precision": 0.6739,
+     "recall": 0.2642,
+     "f1": 0.3796
+    },
+    "NIBIO_MLS": {
+     "reference_trees": 331,
+     "segments": 121,
+     "matched": 63,
+     "precision": 0.5207,
+     "recall": 0.1903,
+     "f1": 0.2788
+    },
+    "RMIT": {
+     "reference_trees": 158,
+     "segments": 102,
+     "matched": 50,
+     "precision": 0.4902,
+     "recall": 0.3165,
+     "f1": 0.3846
+    },
+    "SCION": {
+     "reference_trees": 92,
+     "segments": 85,
+     "matched": 54,
+     "precision": 0.6353,
+     "recall": 0.587,
+     "f1": 0.6102
+    },
+    "TUWIEN": {
+     "reference_trees": 111,
+     "segments": 140,
+     "matched": 5,
+     "precision": 0.0357,
+     "recall": 0.045,
+     "f1": 0.0398
+    },
+    "Yuchen": {
+     "reference_trees": 252,
+     "segments": 364,
+     "matched": 18,
+     "precision": 0.0495,
+     "recall": 0.0714,
+     "f1": 0.0584
+    }
+   }
+  },
+  "watershed 1 m, smoothed": {
+   "mean_f1": 0.3652,
+   "lowest_f1": 0.0327,
+   "highest_f1": 0.931,
+   "pooled": {
+    "reference_trees": 4335,
+    "segments": 2393,
+    "matched": 1112,
+    "precision": 0.4647,
+    "recall": 0.2565,
+    "f1": 0.3306
+   },
+   "by_collection": {
+    "BlueCat": {
+     "reference_trees": 728,
+     "segments": 220,
+     "matched": 33,
+     "precision": 0.15,
+     "recall": 0.0453,
+     "f1": 0.0696
+    },
+    "CULS": {
+     "reference_trees": 27,
+     "segments": 31,
+     "matched": 27,
+     "precision": 0.871,
+     "recall": 1.0,
+     "f1": 0.931
+    },
+    "NIBIO": {
+     "reference_trees": 414,
+     "segments": 212,
+     "matched": 174,
+     "precision": 0.8208,
+     "recall": 0.4203,
+     "f1": 0.5559
+    },
+    "NIBIO2": {
+     "reference_trees": 2222,
+     "segments": 943,
+     "matched": 679,
+     "precision": 0.72,
+     "recall": 0.3056,
+     "f1": 0.4291
+    },
+    "NIBIO_MLS": {
+     "reference_trees": 331,
+     "segments": 140,
+     "matched": 76,
+     "precision": 0.5429,
+     "recall": 0.2296,
+     "f1": 0.3227
+    },
+    "RMIT": {
+     "reference_trees": 158,
+     "segments": 128,
+     "matched": 50,
+     "precision": 0.3906,
+     "recall": 0.3165,
+     "f1": 0.3497
+    },
+    "SCION": {
+     "reference_trees": 92,
+     "segments": 100,
+     "matched": 53,
+     "precision": 0.53,
+     "recall": 0.5761,
+     "f1": 0.5521
+    },
+    "TUWIEN": {
+     "reference_trees": 111,
+     "segments": 195,
+     "matched": 5,
+     "precision": 0.0256,
+     "recall": 0.045,
+     "f1": 0.0327
+    },
+    "Yuchen": {
+     "reference_trees": 252,
+     "segments": 424,
+     "matched": 15,
+     "precision": 0.0354,
+     "recall": 0.0595,
+     "f1": 0.0444
+    }
+   }
+  },
+  "watershed 0.5 m + 5% of height": {
+   "mean_f1": 0.3684,
+   "lowest_f1": 0.0984,
+   "highest_f1": 0.88,
+   "pooled": {
+    "reference_trees": 4335,
+    "segments": 1734,
+    "matched": 980,
+    "precision": 0.5652,
+    "recall": 0.2261,
+    "f1": 0.323
+   },
+   "by_collection": {
+    "BlueCat": {
+     "reference_trees": 728,
+     "segments": 166,
+     "matched": 44,
+     "precision": 0.2651,
+     "recall": 0.0604,
+     "f1": 0.0984
+    },
+    "CULS": {
+     "reference_trees": 27,
+     "segments": 23,
+     "matched": 22,
+     "precision": 0.9565,
+     "recall": 0.8148,
+     "f1": 0.88
+    },
+    "NIBIO": {
+     "reference_trees": 414,
+     "segments": 151,
+     "matched": 112,
+     "precision": 0.7417,
+     "recall": 0.2705,
+     "f1": 0.3965
+    },
+    "NIBIO2": {
+     "reference_trees": 2222,
+     "segments": 850,
+     "matched": 598,
+     "precision": 0.7035,
+     "recall": 0.2691,
+     "f1": 0.3893
+    },
+    "NIBIO_MLS": {
+     "reference_trees": 331,
+     "segments": 116,
+     "matched": 64,
+     "precision": 0.5517,
+     "recall": 0.1934,
+     "f1": 0.2864
+    },
+    "RMIT": {
+     "reference_trees": 158,
+     "segments": 130,
+     "matched": 55,
+     "precision": 0.4231,
+     "recall": 0.3481,
+     "f1": 0.3819
+    },
+    "SCION": {
+     "reference_trees": 92,
+     "segments": 65,
+     "matched": 52,
+     "precision": 0.8,
+     "recall": 0.5652,
+     "f1": 0.6624
+    },
+    "TUWIEN": {
+     "reference_trees": 111,
+     "segments": 71,
+     "matched": 10,
+     "precision": 0.1408,
+     "recall": 0.0901,
+     "f1": 0.1099
+    },
+    "Yuchen": {
+     "reference_trees": 252,
+     "segments": 162,
+     "matched": 23,
+     "precision": 0.142,
+     "recall": 0.0913,
+     "f1": 0.1111
+    }
+   }
+  },
+  "watershed 1 m + 5% of height": {
+   "mean_f1": 0.3266,
+   "lowest_f1": 0.0875,
+   "highest_f1": 0.7917,
+   "pooled": {
+    "reference_trees": 4335,
+    "segments": 1234,
+    "matched": 737,
+    "precision": 0.5972,
+    "recall": 0.17,
+    "f1": 0.2647
+   },
+   "by_collection": {
+    "BlueCat": {
+     "reference_trees": 728,
+     "segments": 91,
+     "matched": 38,
+     "precision": 0.4176,
+     "recall": 0.0522,
+     "f1": 0.0928
+    },
+    "CULS": {
+     "reference_trees": 27,
+     "segments": 21,
+     "matched": 19,
+     "precision": 0.9048,
+     "recall": 0.7037,
+     "f1": 0.7917
+    },
+    "NIBIO": {
+     "reference_trees": 414,
+     "segments": 123,
+     "matched": 85,
+     "precision": 0.6911,
+     "recall": 0.2053,
+     "f1": 0.3166
+    },
+    "NIBIO2": {
+     "reference_trees": 2222,
+     "segments": 639,
+     "matched": 430,
+     "precision": 0.6729,
+     "recall": 0.1935,
+     "f1": 0.3006
+    },
+    "NIBIO_MLS": {
+     "reference_trees": 331,
+     "segments": 80,
+     "matched": 41,
+     "precision": 0.5125,
+     "recall": 0.1239,
+     "f1": 0.1995
+    },
+    "RMIT": {
+     "reference_trees": 158,
+     "segments": 82,
+     "matched": 50,
+     "precision": 0.6098,
+     "recall": 0.3165,
+     "f1": 0.4167
+    },
+    "SCION": {
+     "reference_trees": 92,
+     "segments": 50,
+     "matched": 42,
+     "precision": 0.84,
+     "recall": 0.4565,
+     "f1": 0.5915
+    },
+    "TUWIEN": {
+     "reference_trees": 111,
+     "segments": 49,
+     "matched": 7,
+     "precision": 0.1429,
+     "recall": 0.0631,
+     "f1": 0.0875
+    },
+    "Yuchen": {
+     "reference_trees": 252,
+     "segments": 99,
+     "matched": 25,
+     "precision": 0.2525,
+     "recall": 0.0992,
+     "f1": 0.1425
+    }
+   }
+  },
+  "stems only": {
+   "mean_f1": 0.5954,
+   "lowest_f1": 0.023,
+   "highest_f1": 1.0,
+   "pooled": {
+    "reference_trees": 4335,
+    "segments": 3231,
+    "matched": 2263,
+    "precision": 0.7004,
+    "recall": 0.522,
+    "f1": 0.5982
+   },
+   "by_collection": {
+    "BlueCat": {
+     "reference_trees": 728,
+     "segments": 268,
+     "matched": 99,
+     "precision": 0.3694,
+     "recall": 0.136,
+     "f1": 0.1988
+    },
+    "CULS": {
+     "reference_trees": 27,
+     "segments": 27,
+     "matched": 27,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "NIBIO": {
+     "reference_trees": 414,
+     "segments": 426,
+     "matched": 337,
+     "precision": 0.7911,
+     "recall": 0.814,
+     "f1": 0.8024
+    },
+    "NIBIO2": {
+     "reference_trees": 2222,
+     "segments": 1943,
+     "matched": 1355,
+     "precision": 0.6974,
+     "recall": 0.6098,
+     "f1": 0.6507
+    },
+    "NIBIO_MLS": {
+     "reference_trees": 331,
+     "segments": 259,
+     "matched": 229,
+     "precision": 0.8842,
+     "recall": 0.6918,
+     "f1": 0.7763
+    },
+    "RMIT": {
+     "reference_trees": 158,
+     "segments": 143,
+     "matched": 106,
+     "precision": 0.7413,
+     "recall": 0.6709,
+     "f1": 0.7043
+    },
+    "SCION": {
+     "reference_trees": 92,
+     "segments": 83,
+     "matched": 72,
+     "precision": 0.8675,
+     "recall": 0.7826,
+     "f1": 0.8229
+    },
+    "TUWIEN": {
+     "reference_trees": 111,
+     "segments": 73,
+     "matched": 35,
+     "precision": 0.4795,
+     "recall": 0.3153,
+     "f1": 0.3804
+    },
+    "Yuchen": {
+     "reference_trees": 252,
+     "segments": 9,
+     "matched": 3,
+     "precision": 0.3333,
+     "recall": 0.0119,
+     "f1": 0.023
+    }
+   }
+  },
+  "stems and tops": {
+   "mean_f1": 0.634,
+   "lowest_f1": 0.2004,
+   "highest_f1": 1.0,
+   "pooled": {
+    "reference_trees": 4335,
+    "segments": 3366,
+    "matched": 2333,
+    "precision": 0.6931,
+    "recall": 0.5382,
+    "f1": 0.6059
+   },
+   "by_collection": {
+    "BlueCat": {
+     "reference_trees": 728,
+     "segments": 270,
+     "matched": 100,
+     "precision": 0.3704,
+     "recall": 0.1374,
+     "f1": 0.2004
+    },
+    "CULS": {
+     "reference_trees": 27,
+     "segments": 27,
+     "matched": 27,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "NIBIO": {
+     "reference_trees": 414,
+     "segments": 426,
+     "matched": 337,
+     "precision": 0.7911,
+     "recall": 0.814,
+     "f1": 0.8024
+    },
+    "NIBIO2": {
+     "reference_trees": 2222,
+     "segments": 1944,
+     "matched": 1355,
+     "precision": 0.697,
+     "recall": 0.6098,
+     "f1": 0.6505
+    },
+    "NIBIO_MLS": {
+     "reference_trees": 331,
+     "segments": 260,
+     "matched": 230,
+     "precision": 0.8846,
+     "recall": 0.6949,
+     "f1": 0.7783
+    },
+    "RMIT": {
+     "reference_trees": 158,
+     "segments": 144,
+     "matched": 107,
+     "precision": 0.7431,
+     "recall": 0.6772,
+     "f1": 0.7086
+    },
+    "SCION": {
+     "reference_trees": 92,
+     "segments": 83,
+     "matched": 72,
+     "precision": 0.8675,
+     "recall": 0.7826,
+     "f1": 0.8229
+    },
+    "TUWIEN": {
+     "reference_trees": 111,
+     "segments": 74,
+     "matched": 36,
+     "precision": 0.4865,
+     "recall": 0.3243,
+     "f1": 0.3892
+    },
+    "Yuchen": {
+     "reference_trees": 252,
+     "segments": 138,
+     "matched": 69,
+     "precision": 0.5,
+     "recall": 0.2738,
+     "f1": 0.3538
+    }
+   }
+  },
+  "prominence 0.15": {
+   "mean_f1": 0.6088,
+   "lowest_f1": 0.2262,
+   "highest_f1": 1.0,
+   "pooled": {
+    "reference_trees": 4335,
+    "segments": 3984,
+    "matched": 2434,
+    "precision": 0.6109,
+    "recall": 0.5615,
+    "f1": 0.5852
+   },
+   "by_collection": {
+    "BlueCat": {
+     "reference_trees": 728,
+     "segments": 395,
+     "matched": 127,
+     "precision": 0.3215,
+     "recall": 0.1745,
+     "f1": 0.2262
+    },
+    "CULS": {
+     "reference_trees": 27,
+     "segments": 27,
+     "matched": 27,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "NIBIO": {
+     "reference_trees": 414,
+     "segments": 468,
+     "matched": 338,
+     "precision": 0.7222,
+     "recall": 0.8164,
+     "f1": 0.7664
+    },
+    "NIBIO2": {
+     "reference_trees": 2222,
+     "segments": 2335,
+     "matched": 1433,
+     "precision": 0.6137,
+     "recall": 0.6449,
+     "f1": 0.6289
+    },
+    "NIBIO_MLS": {
+     "reference_trees": 331,
+     "segments": 276,
+     "matched": 235,
+     "precision": 0.8514,
+     "recall": 0.71,
+     "f1": 0.7743
+    },
+    "RMIT": {
+     "reference_trees": 158,
+     "segments": 189,
+     "matched": 113,
+     "precision": 0.5979,
+     "recall": 0.7152,
+     "f1": 0.6513
+    },
+    "SCION": {
+     "reference_trees": 92,
+     "segments": 90,
+     "matched": 72,
+     "precision": 0.8,
+     "recall": 0.7826,
+     "f1": 0.7912
+    },
+    "TUWIEN": {
+     "reference_trees": 111,
+     "segments": 130,
+     "matched": 44,
+     "precision": 0.3385,
+     "recall": 0.3964,
+     "f1": 0.3651
+    },
+    "Yuchen": {
+     "reference_trees": 252,
+     "segments": 74,
+     "matched": 45,
+     "precision": 0.6081,
+     "recall": 0.1786,
+     "f1": 0.2761
+    }
+   }
+  },
+  "prominence 0.25": {
+   "mean_f1": 0.6075,
+   "lowest_f1": 0.1747,
+   "highest_f1": 1.0,
+   "pooled": {
+    "reference_trees": 4335,
+    "segments": 3001,
+    "matched": 2162,
+    "precision": 0.7204,
+    "recall": 0.4987,
+    "f1": 0.5894
+   },
+   "by_collection": {
+    "BlueCat": {
+     "reference_trees": 728,
+     "segments": 222,
+     "matched": 83,
+     "precision": 0.3739,
+     "recall": 0.114,
+     "f1": 0.1747
+    },
+    "CULS": {
+     "reference_trees": 27,
+     "segments": 27,
+     "matched": 27,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "NIBIO": {
+     "reference_trees": 414,
+     "segments": 405,
+     "matched": 332,
+     "precision": 0.8198,
+     "recall": 0.8019,
+     "f1": 0.8107
+    },
+    "NIBIO2": {
+     "reference_trees": 2222,
+     "segments": 1714,
+     "matched": 1245,
+     "precision": 0.7264,
+     "recall": 0.5603,
+     "f1": 0.6326
+    },
+    "NIBIO_MLS": {
+     "reference_trees": 331,
+     "segments": 255,
+     "matched": 225,
+     "precision": 0.8824,
+     "recall": 0.6798,
+     "f1": 0.7679
+    },
+    "RMIT": {
+     "reference_trees": 158,
+     "segments": 121,
+     "matched": 93,
+     "precision": 0.7686,
+     "recall": 0.5886,
+     "f1": 0.6667
+    },
+    "SCION": {
+     "reference_trees": 92,
+     "segments": 80,
+     "matched": 69,
+     "precision": 0.8625,
+     "recall": 0.75,
+     "f1": 0.8023
+    },
+    "TUWIEN": {
+     "reference_trees": 111,
+     "segments": 42,
+     "matched": 20,
+     "precision": 0.4762,
+     "recall": 0.1802,
+     "f1": 0.2614
+    },
+    "Yuchen": {
+     "reference_trees": 252,
+     "segments": 135,
+     "matched": 68,
+     "precision": 0.5037,
+     "recall": 0.2698,
+     "f1": 0.3514
+    }
+   }
+  },
+  "prominence 0.3": {
+   "mean_f1": 0.5819,
+   "lowest_f1": 0.1353,
+   "highest_f1": 1.0,
+   "pooled": {
+    "reference_trees": 4335,
+    "segments": 2703,
+    "matched": 1978,
+    "precision": 0.7318,
+    "recall": 0.4563,
+    "f1": 0.5621
+   },
+   "by_collection": {
+    "BlueCat": {
+     "reference_trees": 728,
+     "segments": 170,
+     "matched": 69,
+     "precision": 0.4059,
+     "recall": 0.0948,
+     "f1": 0.1537
+    },
+    "CULS": {
+     "reference_trees": 27,
+     "segments": 27,
+     "matched": 27,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "NIBIO": {
+     "reference_trees": 414,
+     "segments": 390,
+     "matched": 323,
+     "precision": 0.8282,
+     "recall": 0.7802,
+     "f1": 0.8035
+    },
+    "NIBIO2": {
+     "reference_trees": 2222,
+     "segments": 1528,
+     "matched": 1110,
+     "precision": 0.7264,
+     "recall": 0.4995,
+     "f1": 0.592
+    },
+    "NIBIO_MLS": {
+     "reference_trees": 331,
+     "segments": 244,
+     "matched": 219,
+     "precision": 0.8975,
+     "recall": 0.6616,
+     "f1": 0.7617
+    },
+    "RMIT": {
+     "reference_trees": 158,
+     "segments": 110,
+     "matched": 85,
+     "precision": 0.7727,
+     "recall": 0.538,
+     "f1": 0.6343
+    },
+    "SCION": {
+     "reference_trees": 92,
+     "segments": 77,
+     "matched": 68,
+     "precision": 0.8831,
+     "recall": 0.7391,
+     "f1": 0.8047
+    },
+    "TUWIEN": {
+     "reference_trees": 111,
+     "segments": 22,
+     "matched": 9,
+     "precision": 0.4091,
+     "recall": 0.0811,
+     "f1": 0.1353
+    },
+    "Yuchen": {
+     "reference_trees": 252,
+     "segments": 135,
+     "matched": 68,
+     "precision": 0.5037,
+     "recall": 0.2698,
+     "f1": 0.3514
+    }
+   }
+  },
+  "stem radius 0.25 m": {
+   "mean_f1": 0.619,
+   "lowest_f1": 0.1943,
+   "highest_f1": 1.0,
+   "pooled": {
+    "reference_trees": 4335,
+    "segments": 3274,
+    "matched": 2305,
+    "precision": 0.704,
+    "recall": 0.5317,
+    "f1": 0.6059
+   },
+   "by_collection": {
+    "BlueCat": {
+     "reference_trees": 728,
+     "segments": 260,
+     "matched": 96,
+     "precision": 0.3692,
+     "recall": 0.1319,
+     "f1": 0.1943
+    },
+    "CULS": {
+     "reference_trees": 27,
+     "segments": 27,
+     "matched": 27,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "NIBIO": {
+     "reference_trees": 414,
+     "segments": 427,
+     "matched": 336,
+     "precision": 0.7869,
+     "recall": 0.8116,
+     "f1": 0.799
+    },
+    "NIBIO2": {
+     "reference_trees": 2222,
+     "segments": 1898,
+     "matched": 1354,
+     "precision": 0.7134,
+     "recall": 0.6094,
+     "f1": 0.6573
+    },
+    "NIBIO_MLS": {
+     "reference_trees": 331,
+     "segments": 262,
+     "matched": 232,
+     "precision": 0.8855,
+     "recall": 0.7009,
+     "f1": 0.7825
+    },
+    "RMIT": {
+     "reference_trees": 158,
+     "segments": 132,
+     "matched": 96,
+     "precision": 0.7273,
+     "recall": 0.6076,
+     "f1": 0.6621
+    },
+    "SCION": {
+     "reference_trees": 92,
+     "segments": 82,
+     "matched": 72,
+     "precision": 0.878,
+     "recall": 0.7826,
+     "f1": 0.8276
+    },
+    "TUWIEN": {
+     "reference_trees": 111,
+     "segments": 50,
+     "matched": 24,
+     "precision": 0.48,
+     "recall": 0.2162,
+     "f1": 0.2981
+    },
+    "Yuchen": {
+     "reference_trees": 252,
+     "segments": 136,
+     "matched": 68,
+     "precision": 0.5,
+     "recall": 0.2698,
+     "f1": 0.3505
+    }
+   }
+  },
+  "stem radius 0.4 m": {
+   "mean_f1": 0.6286,
+   "lowest_f1": 0.2119,
+   "highest_f1": 1.0,
+   "pooled": {
+    "reference_trees": 4335,
+    "segments": 3491,
+    "matched": 2341,
+    "precision": 0.6706,
+    "recall": 0.54,
+    "f1": 0.5983
+   },
+   "by_collection": {
+    "BlueCat": {
+     "reference_trees": 728,
+     "segments": 310,
+     "matched": 110,
+     "precision": 0.3548,
+     "recall": 0.1511,
+     "f1": 0.2119
+    },
+    "CULS": {
+     "reference_trees": 27,
+     "segments": 27,
+     "matched": 27,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "NIBIO": {
+     "reference_trees": 414,
+     "segments": 426,
+     "matched": 334,
+     "precision": 0.784,
+     "recall": 0.8068,
+     "f1": 0.7952
+    },
+    "NIBIO2": {
+     "reference_trees": 2222,
+     "segments": 1980,
+     "matched": 1351,
+     "precision": 0.6823,
+     "recall": 0.608,
+     "f1": 0.643
+    },
+    "NIBIO_MLS": {
+     "reference_trees": 331,
+     "segments": 252,
+     "matched": 226,
+     "precision": 0.8968,
+     "recall": 0.6828,
+     "f1": 0.7753
+    },
+    "RMIT": {
+     "reference_trees": 158,
+     "segments": 164,
+     "matched": 108,
+     "precision": 0.6585,
+     "recall": 0.6835,
+     "f1": 0.6708
+    },
+    "SCION": {
+     "reference_trees": 92,
+     "segments": 85,
+     "matched": 71,
+     "precision": 0.8353,
+     "recall": 0.7717,
+     "f1": 0.8023
+    },
+    "TUWIEN": {
+     "reference_trees": 111,
+     "segments": 109,
+     "matched": 44,
+     "precision": 0.4037,
+     "recall": 0.3964,
+     "f1": 0.4
+    },
+    "Yuchen": {
+     "reference_trees": 252,
+     "segments": 138,
+     "matched": 70,
+     "precision": 0.5072,
+     "recall": 0.2778,
+     "f1": 0.359
+    }
+   }
+  },
+  "stem band to 4 m": {
+   "mean_f1": 0.6146,
+   "lowest_f1": 0.2325,
+   "highest_f1": 1.0,
+   "pooled": {
+    "reference_trees": 4335,
+    "segments": 3678,
+    "matched": 2337,
+    "precision": 0.6354,
+    "recall": 0.5391,
+    "f1": 0.5833
+   },
+   "by_collection": {
+    "BlueCat": {
+     "reference_trees": 728,
+     "segments": 373,
+     "matched": 128,
+     "precision": 0.3432,
+     "recall": 0.1758,
+     "f1": 0.2325
+    },
+    "CULS": {
+     "reference_trees": 27,
+     "segments": 27,
+     "matched": 27,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "NIBIO": {
+     "reference_trees": 414,
+     "segments": 447,
+     "matched": 336,
+     "precision": 0.7517,
+     "recall": 0.8116,
+     "f1": 0.7805
+    },
+    "NIBIO2": {
+     "reference_trees": 2222,
+     "segments": 2155,
+     "matched": 1354,
+     "precision": 0.6283,
+     "recall": 0.6094,
+     "f1": 0.6187
+    },
+    "NIBIO_MLS": {
+     "reference_trees": 331,
+     "segments": 267,
+     "matched": 229,
+     "precision": 0.8577,
+     "recall": 0.6918,
+     "f1": 0.7659
+    },
+    "RMIT": {
+     "reference_trees": 158,
+     "segments": 161,
+     "matched": 112,
+     "precision": 0.6957,
+     "recall": 0.7089,
+     "f1": 0.7022
+    },
+    "SCION": {
+     "reference_trees": 92,
+     "segments": 85,
+     "matched": 69,
+     "precision": 0.8118,
+     "recall": 0.75,
+     "f1": 0.7797
+    },
+    "TUWIEN": {
+     "reference_trees": 111,
+     "segments": 91,
+     "matched": 39,
+     "precision": 0.4286,
+     "recall": 0.3514,
+     "f1": 0.3861
+    },
+    "Yuchen": {
+     "reference_trees": 252,
+     "segments": 72,
+     "matched": 43,
+     "precision": 0.5972,
+     "recall": 0.1706,
+     "f1": 0.2654
+    }
+   }
+  },
+  "stem band to 6 m": {
+   "mean_f1": 0.6296,
+   "lowest_f1": 0.1904,
+   "highest_f1": 1.0,
+   "pooled": {
+    "reference_trees": 4335,
+    "segments": 3176,
+    "matched": 2299,
+    "precision": 0.7239,
+    "recall": 0.5303,
+    "f1": 0.6122
+   },
+   "by_collection": {
+    "BlueCat": {
+     "reference_trees": 728,
+     "segments": 228,
+     "matched": 91,
+     "precision": 0.3991,
+     "recall": 0.125,
+     "f1": 0.1904
+    },
+    "CULS": {
+     "reference_trees": 27,
+     "segments": 27,
+     "matched": 27,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "NIBIO": {
+     "reference_trees": 414,
+     "segments": 409,
+     "matched": 330,
+     "precision": 0.8068,
+     "recall": 0.7971,
+     "f1": 0.8019
+    },
+    "NIBIO2": {
+     "reference_trees": 2222,
+     "segments": 1839,
+     "matched": 1348,
+     "precision": 0.733,
+     "recall": 0.6067,
+     "f1": 0.6639
+    },
+    "NIBIO_MLS": {
+     "reference_trees": 331,
+     "segments": 255,
+     "matched": 227,
+     "precision": 0.8902,
+     "recall": 0.6858,
+     "f1": 0.7747
+    },
+    "RMIT": {
+     "reference_trees": 158,
+     "segments": 142,
+     "matched": 106,
+     "precision": 0.7465,
+     "recall": 0.6709,
+     "f1": 0.7067
+    },
+    "SCION": {
+     "reference_trees": 92,
+     "segments": 84,
+     "matched": 71,
+     "precision": 0.8452,
+     "recall": 0.7717,
+     "f1": 0.8068
+    },
+    "TUWIEN": {
+     "reference_trees": 111,
+     "segments": 56,
+     "matched": 31,
+     "precision": 0.5536,
+     "recall": 0.2793,
+     "f1": 0.3713
+    },
+    "Yuchen": {
+     "reference_trees": 252,
+     "segments": 136,
+     "matched": 68,
+     "precision": 0.5,
+     "recall": 0.2698,
+     "f1": 0.3505
+    }
+   }
+  },
+  "sideways x2": {
+   "mean_f1": 0.6184,
+   "lowest_f1": 0.2189,
+   "highest_f1": 1.0,
+   "pooled": {
+    "reference_trees": 4335,
+    "segments": 3387,
+    "matched": 2269,
+    "precision": 0.6699,
+    "recall": 0.5234,
+    "f1": 0.5877
+   },
+   "by_collection": {
+    "BlueCat": {
+     "reference_trees": 728,
+     "segments": 268,
+     "matched": 109,
+     "precision": 0.4067,
+     "recall": 0.1497,
+     "f1": 0.2189
+    },
+    "CULS": {
+     "reference_trees": 27,
+     "segments": 27,
+     "matched": 27,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "NIBIO": {
+     "reference_trees": 414,
+     "segments": 426,
+     "matched": 326,
+     "precision": 0.7653,
+     "recall": 0.7874,
+     "f1": 0.7762
+    },
+    "NIBIO2": {
+     "reference_trees": 2222,
+     "segments": 1944,
+     "matched": 1296,
+     "precision": 0.6667,
+     "recall": 0.5833,
+     "f1": 0.6222
+    },
+    "NIBIO_MLS": {
+     "reference_trees": 331,
+     "segments": 260,
+     "matched": 234,
+     "precision": 0.9,
+     "recall": 0.7069,
+     "f1": 0.7919
+    },
+    "RMIT": {
+     "reference_trees": 158,
+     "segments": 144,
+     "matched": 101,
+     "precision": 0.7014,
+     "recall": 0.6392,
+     "f1": 0.6689
+    },
+    "SCION": {
+     "reference_trees": 92,
+     "segments": 83,
+     "matched": 64,
+     "precision": 0.7711,
+     "recall": 0.6957,
+     "f1": 0.7314
+    },
+    "TUWIEN": {
+     "reference_trees": 111,
+     "segments": 75,
+     "matched": 36,
+     "precision": 0.48,
+     "recall": 0.3243,
+     "f1": 0.3871
+    },
+    "Yuchen": {
+     "reference_trees": 252,
+     "segments": 160,
+     "matched": 76,
+     "precision": 0.475,
+     "recall": 0.3016,
+     "f1": 0.3689
+    }
+   }
+  },
+  "sideways x4": {
+   "mean_f1": 0.6287,
+   "lowest_f1": 0.1922,
+   "highest_f1": 1.0,
+   "pooled": {
+    "reference_trees": 4335,
+    "segments": 3357,
+    "matched": 2331,
+    "precision": 0.6944,
+    "recall": 0.5377,
+    "f1": 0.6061
+   },
+   "by_collection": {
+    "BlueCat": {
+     "reference_trees": 728,
+     "segments": 271,
+     "matched": 96,
+     "precision": 0.3542,
+     "recall": 0.1319,
+     "f1": 0.1922
+    },
+    "CULS": {
+     "reference_trees": 27,
+     "segments": 27,
+     "matched": 27,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "NIBIO": {
+     "reference_trees": 414,
+     "segments": 426,
+     "matched": 339,
+     "precision": 0.7958,
+     "recall": 0.8188,
+     "f1": 0.8071
+    },
+    "NIBIO2": {
+     "reference_trees": 2222,
+     "segments": 1945,
+     "matched": 1367,
+     "precision": 0.7028,
+     "recall": 0.6152,
+     "f1": 0.6561
+    },
+    "NIBIO_MLS": {
+     "reference_trees": 331,
+     "segments": 260,
+     "matched": 229,
+     "precision": 0.8808,
+     "recall": 0.6918,
+     "f1": 0.775
+    },
+    "RMIT": {
+     "reference_trees": 158,
+     "segments": 144,
+     "matched": 111,
+     "precision": 0.7708,
+     "recall": 0.7025,
+     "f1": 0.7351
+    },
+    "SCION": {
+     "reference_trees": 92,
+     "segments": 83,
+     "matched": 73,
+     "precision": 0.8795,
+     "recall": 0.7935,
+     "f1": 0.8343
+    },
+    "TUWIEN": {
+     "reference_trees": 111,
+     "segments": 78,
+     "matched": 35,
+     "precision": 0.4487,
+     "recall": 0.3153,
+     "f1": 0.3704
+    },
+    "Yuchen": {
+     "reference_trees": 252,
+     "segments": 123,
+     "matched": 54,
+     "precision": 0.439,
+     "recall": 0.2143,
+     "f1": 0.288
+    }
+   }
+  },
+  "12 neighbours": {
+   "mean_f1": 0.6284,
+   "lowest_f1": 0.1964,
+   "highest_f1": 1.0,
+   "pooled": {
+    "reference_trees": 4335,
+    "segments": 3364,
+    "matched": 2317,
+    "precision": 0.6888,
+    "recall": 0.5345,
+    "f1": 0.6019
+   },
+   "by_collection": {
+    "BlueCat": {
+     "reference_trees": 728,
+     "segments": 270,
+     "matched": 98,
+     "precision": 0.363,
+     "recall": 0.1346,
+     "f1": 0.1964
+    },
+    "CULS": {
+     "reference_trees": 27,
+     "segments": 27,
+     "matched": 27,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "NIBIO": {
+     "reference_trees": 414,
+     "segments": 426,
+     "matched": 334,
+     "precision": 0.784,
+     "recall": 0.8068,
+     "f1": 0.7952
+    },
+    "NIBIO2": {
+     "reference_trees": 2222,
+     "segments": 1945,
+     "matched": 1348,
+     "precision": 0.6931,
+     "recall": 0.6067,
+     "f1": 0.647
+    },
+    "NIBIO_MLS": {
+     "reference_trees": 331,
+     "segments": 259,
+     "matched": 229,
+     "precision": 0.8842,
+     "recall": 0.6918,
+     "f1": 0.7763
+    },
+    "RMIT": {
+     "reference_trees": 158,
+     "segments": 144,
+     "matched": 110,
+     "precision": 0.7639,
+     "recall": 0.6962,
+     "f1": 0.7285
+    },
+    "SCION": {
+     "reference_trees": 92,
+     "segments": 83,
+     "matched": 69,
+     "precision": 0.8313,
+     "recall": 0.75,
+     "f1": 0.7886
+    },
+    "TUWIEN": {
+     "reference_trees": 111,
+     "segments": 74,
+     "matched": 35,
+     "precision": 0.473,
+     "recall": 0.3153,
+     "f1": 0.3784
+    },
+    "Yuchen": {
+     "reference_trees": 252,
+     "segments": 136,
+     "matched": 67,
+     "precision": 0.4926,
+     "recall": 0.2659,
+     "f1": 0.3454
+    }
+   }
+  },
+  "0.3 m nodes": {
+   "mean_f1": 0.6309,
+   "lowest_f1": 0.1922,
+   "highest_f1": 1.0,
+   "pooled": {
+    "reference_trees": 4335,
+    "segments": 3370,
+    "matched": 2333,
+    "precision": 0.6923,
+    "recall": 0.5382,
+    "f1": 0.6056
+   },
+   "by_collection": {
+    "BlueCat": {
+     "reference_trees": 728,
+     "segments": 271,
+     "matched": 96,
+     "precision": 0.3542,
+     "recall": 0.1319,
+     "f1": 0.1922
+    },
+    "CULS": {
+     "reference_trees": 27,
+     "segments": 27,
+     "matched": 27,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "NIBIO": {
+     "reference_trees": 414,
+     "segments": 426,
+     "matched": 336,
+     "precision": 0.7887,
+     "recall": 0.8116,
+     "f1": 0.8
+    },
+    "NIBIO2": {
+     "reference_trees": 2222,
+     "segments": 1945,
+     "matched": 1362,
+     "precision": 0.7003,
+     "recall": 0.613,
+     "f1": 0.6537
+    },
+    "NIBIO_MLS": {
+     "reference_trees": 331,
+     "segments": 259,
+     "matched": 226,
+     "precision": 0.8726,
+     "recall": 0.6828,
+     "f1": 0.7661
+    },
+    "RMIT": {
+     "reference_trees": 158,
+     "segments": 145,
+     "matched": 110,
+     "precision": 0.7586,
+     "recall": 0.6962,
+     "f1": 0.7261
+    },
+    "SCION": {
+     "reference_trees": 92,
+     "segments": 83,
+     "matched": 69,
+     "precision": 0.8313,
+     "recall": 0.75,
+     "f1": 0.7886
+    },
+    "TUWIEN": {
+     "reference_trees": 111,
+     "segments": 74,
+     "matched": 36,
+     "precision": 0.4865,
+     "recall": 0.3243,
+     "f1": 0.3892
+    },
+    "Yuchen": {
+     "reference_trees": 252,
+     "segments": 140,
+     "matched": 71,
+     "precision": 0.5071,
+     "recall": 0.2817,
+     "f1": 0.3622
+    }
+   }
+  },
+  "top radius 1 m + 5%": {
+   "mean_f1": 0.6239,
+   "lowest_f1": 0.2018,
+   "highest_f1": 1.0,
+   "pooled": {
+    "reference_trees": 4335,
+    "segments": 3650,
+    "matched": 2354,
+    "precision": 0.6449,
+    "recall": 0.543,
+    "f1": 0.5896
+   },
+   "by_collection": {
+    "BlueCat": {
+     "reference_trees": 728,
+     "segments": 273,
+     "matched": 101,
+     "precision": 0.37,
+     "recall": 0.1387,
+     "f1": 0.2018
+    },
+    "CULS": {
+     "reference_trees": 27,
+     "segments": 27,
+     "matched": 27,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "NIBIO": {
+     "reference_trees": 414,
+     "segments": 426,
+     "matched": 337,
+     "precision": 0.7911,
+     "recall": 0.814,
+     "f1": 0.8024
+    },
+    "NIBIO2": {
+     "reference_trees": 2222,
+     "segments": 1947,
+     "matched": 1356,
+     "precision": 0.6965,
+     "recall": 0.6103,
+     "f1": 0.6505
+    },
+    "NIBIO_MLS": {
+     "reference_trees": 331,
+     "segments": 260,
+     "matched": 230,
+     "precision": 0.8846,
+     "recall": 0.6949,
+     "f1": 0.7783
+    },
+    "RMIT": {
+     "reference_trees": 158,
+     "segments": 147,
+     "matched": 108,
+     "precision": 0.7347,
+     "recall": 0.6835,
+     "f1": 0.7082
+    },
+    "SCION": {
+     "reference_trees": 92,
+     "segments": 83,
+     "matched": 72,
+     "precision": 0.8675,
+     "recall": 0.7826,
+     "f1": 0.8229
+    },
+    "TUWIEN": {
+     "reference_trees": 111,
+     "segments": 74,
+     "matched": 36,
+     "precision": 0.4865,
+     "recall": 0.3243,
+     "f1": 0.3892
+    },
+    "Yuchen": {
+     "reference_trees": 252,
+     "segments": 413,
+     "matched": 87,
+     "precision": 0.2107,
+     "recall": 0.3452,
+     "f1": 0.2617
+    }
+   }
+  },
+  "top radius 1 m + 15%": {
+   "mean_f1": 0.6249,
+   "lowest_f1": 0.1986,
+   "highest_f1": 1.0,
+   "pooled": {
+    "reference_trees": 4335,
+    "segments": 3300,
+    "matched": 2307,
+    "precision": 0.6991,
+    "recall": 0.5322,
+    "f1": 0.6043
+   },
+   "by_collection": {
+    "BlueCat": {
+     "reference_trees": 728,
+     "segments": 269,
+     "matched": 99,
+     "precision": 0.368,
+     "recall": 0.136,
+     "f1": 0.1986
+    },
+    "CULS": {
+     "reference_trees": 27,
+     "segments": 27,
+     "matched": 27,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "NIBIO": {
+     "reference_trees": 414,
+     "segments": 426,
+     "matched": 337,
+     "precision": 0.7911,
+     "recall": 0.814,
+     "f1": 0.8024
+    },
+    "NIBIO2": {
+     "reference_trees": 2222,
+     "segments": 1943,
+     "matched": 1355,
+     "precision": 0.6974,
+     "recall": 0.6098,
+     "f1": 0.6507
+    },
+    "NIBIO_MLS": {
+     "reference_trees": 331,
+     "segments": 259,
+     "matched": 229,
+     "precision": 0.8842,
+     "recall": 0.6918,
+     "f1": 0.7763
+    },
+    "RMIT": {
+     "reference_trees": 158,
+     "segments": 144,
+     "matched": 107,
+     "precision": 0.7431,
+     "recall": 0.6772,
+     "f1": 0.7086
+    },
+    "SCION": {
+     "reference_trees": 92,
+     "segments": 83,
+     "matched": 72,
+     "precision": 0.8675,
+     "recall": 0.7826,
+     "f1": 0.8229
+    },
+    "TUWIEN": {
+     "reference_trees": 111,
+     "segments": 74,
+     "matched": 36,
+     "precision": 0.4865,
+     "recall": 0.3243,
+     "f1": 0.3892
+    },
+    "Yuchen": {
+     "reference_trees": 252,
+     "segments": 75,
+     "matched": 45,
+     "precision": 0.6,
+     "recall": 0.1786,
+     "f1": 0.2752
+    }
+   }
+  }
+ },
+ "leave_one_collection_out": {
+  "mean_f1_held_out": 0.6229,
+  "folds": [
+   {
+    "held_out": "BlueCat",
+    "chosen_on_the_rest": "stems and tops",
+    "f1_on_the_rest": 0.6882,
+    "f1_held_out": 0.2004,
+    "final_f1_held_out": 0.2004
+   },
+   {
+    "held_out": "CULS",
+    "chosen_on_the_rest": "stems and tops",
+    "f1_on_the_rest": 0.5883,
+    "f1_held_out": 1.0,
+    "final_f1_held_out": 1.0
+   },
+   {
+    "held_out": "NIBIO",
+    "chosen_on_the_rest": "stems and tops",
+    "f1_on_the_rest": 0.613,
+    "f1_held_out": 0.8024,
+    "final_f1_held_out": 0.8024
+   },
+   {
+    "held_out": "NIBIO2",
+    "chosen_on_the_rest": "stems and tops",
+    "f1_on_the_rest": 0.632,
+    "f1_held_out": 0.6505,
+    "final_f1_held_out": 0.6505
+   },
+   {
+    "held_out": "NIBIO_MLS",
+    "chosen_on_the_rest": "stems and tops",
+    "f1_on_the_rest": 0.616,
+    "f1_held_out": 0.7783,
+    "final_f1_held_out": 0.7783
+   },
+   {
+    "held_out": "RMIT",
+    "chosen_on_the_rest": "stems and tops",
+    "f1_on_the_rest": 0.6247,
+    "f1_held_out": 0.7086,
+    "final_f1_held_out": 0.7086
+   },
+   {
+    "held_out": "SCION",
+    "chosen_on_the_rest": "0.3 m nodes",
+    "f1_on_the_rest": 0.6112,
+    "f1_held_out": 0.7886,
+    "final_f1_held_out": 0.8229
+   },
+   {
+    "held_out": "TUWIEN",
+    "chosen_on_the_rest": "stems and tops",
+    "f1_on_the_rest": 0.6646,
+    "f1_held_out": 0.3892,
+    "final_f1_held_out": 0.3892
+   },
+   {
+    "held_out": "Yuchen",
+    "chosen_on_the_rest": "sideways x4",
+    "f1_on_the_rest": 0.6713,
+    "f1_held_out": 0.288,
+    "final_f1_held_out": 0.3538
+   }
+  ]
+ },
+ "recall_by_visible_extent_found_of": {
+  "before": {
+   "0 to 10 m": [
+    4,
+    1943
+   ],
+   "10 to 20 m": [
+    89,
+    1393
+   ],
+   "20 to inf m": [
+    205,
+    999
+   ]
+  },
+  "final": {
+   "0 to 10 m": [
+    644,
+    1943
+   ],
+   "10 to 20 m": [
+    898,
+    1393
+   ],
+   "20 to inf m": [
+    791,
+    999
+   ]
+  }
+ },
+ "ground": {
+  "before": {
+   "CULS": {
+    "ground_iou": 0.9802,
+    "tree_points_over_1m_off": 0.0
+   },
+   "NIBIO": {
+    "ground_iou": 0.8514,
+    "tree_points_over_1m_off": 0.0398
+   },
+   "NIBIO2": {
+    "ground_iou": 0.8757,
+    "tree_points_over_1m_off": 0.05
+   },
+   "NIBIO_MLS": {
+    "ground_iou": 0.8123,
+    "tree_points_over_1m_off": 0.0002
+   },
+   "RMIT": {
+    "ground_iou": 0.9803,
+    "tree_points_over_1m_off": 0.0
+   },
+   "SCION": {
+    "ground_iou": 0.9729,
+    "tree_points_over_1m_off": 0.0175
+   },
+   "TUWIEN": {
+    "ground_iou": 0.8334,
+    "tree_points_over_1m_off": 0.0515
+   },
+   "Yuchen": {
+    "ground_iou": 0.3442,
+    "tree_points_over_1m_off": 0.7601
+   }
+  },
+  "filtered": {
+   "CULS": {
+    "ground_iou": 0.9802,
+    "tree_points_over_1m_off": 0.0
+   },
+   "NIBIO": {
+    "ground_iou": 0.8629,
+    "tree_points_over_1m_off": 0.0025
+   },
+   "NIBIO2": {
+    "ground_iou": 0.8818,
+    "tree_points_over_1m_off": 0.015
+   },
+   "NIBIO_MLS": {
+    "ground_iou": 0.8123,
+    "tree_points_over_1m_off": 0.0
+   },
+   "RMIT": {
+    "ground_iou": 0.9803,
+    "tree_points_over_1m_off": 0.0
+   },
+   "SCION": {
+    "ground_iou": 0.9763,
+    "tree_points_over_1m_off": 0.0
+   },
+   "TUWIEN": {
+    "ground_iou": 0.8362,
+    "tree_points_over_1m_off": 0.006
+   },
+   "Yuchen": {
+    "ground_iou": 0.8485,
+    "tree_points_over_1m_off": 0.0447
+   }
+  }
+ },
+ "isolated_trees": {
+  "Demol": {
+   "before": {
+    "trees": 66,
+    "returned_as_exactly_one": 46,
+    "not_found": 19,
+    "mean_pieces": 0.73,
+    "ninety_percent_in_one_piece": 46
+   },
+   "watershed 1 m": {
+    "trees": 66,
+    "returned_as_exactly_one": 31,
+    "not_found": 0,
+    "mean_pieces": 2.06,
+    "ninety_percent_in_one_piece": 37
+   },
+   "stems and tops": {
+    "trees": 66,
+    "returned_as_exactly_one": 66,
+    "not_found": 0,
+    "mean_pieces": 1.0,
+    "ninety_percent_in_one_piece": 66
+   }
+  },
+  "Cameroon": {
+   "before": {
+    "trees": 61,
+    "returned_as_exactly_one": 24,
+    "not_found": 11,
+    "mean_pieces": 2.82,
+    "ninety_percent_in_one_piece": 27
+   },
+   "watershed 1 m": {
+    "trees": 61,
+    "returned_as_exactly_one": 5,
+    "not_found": 0,
+    "mean_pieces": 12.87,
+    "ninety_percent_in_one_piece": 15
+   },
+   "stems and tops": {
+    "trees": 61,
+    "returned_as_exactly_one": 53,
+    "not_found": 0,
+    "mean_pieces": 1.28,
+    "ninety_percent_in_one_piece": 57
+   }
+  }
+ }
+}

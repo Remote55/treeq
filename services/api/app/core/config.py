@@ -5,6 +5,7 @@ Uses Pydantic Settings v2 for type-safe config with `.env` file support.
 
 from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -32,6 +33,12 @@ class Settings(BaseSettings):
 
     # --- Ephemeral judge demo ---
     TREEQ_DEMO_MODE: bool = False
+    TREEQ_RUN_V2_ENABLED: bool = False
+    RUN_V2_MAX_UPLOAD_BYTES: int = Field(default=10 * 1024 * 1024, ge=1, le=100 * 1024 * 1024)
+    RUN_V2_MAX_SOURCE_POINTS: int = Field(default=200000, ge=1, le=2000000)
+    RUN_V2_MAX_ANALYSED_POINTS: int = Field(default=20000, ge=1, le=200000)
+    RUN_V2_MAX_BUNDLE_BYTES: int = Field(default=2 * 1024 * 1024, ge=1, le=10 * 1024 * 1024)
+    RUN_V2_TIMEOUT_SECONDS: int = Field(default=120, ge=1, le=600)
     TREEQ_DEMO_TOKEN: str = ""
     TREEQ_DEMO_MAX_UPLOAD_SIZE_MB: int = 100
     TREEQ_DEMO_MAX_POINTS: int = 2_000_000
@@ -105,6 +112,17 @@ class Settings(BaseSettings):
     def MAX_UPLOAD_SIZE_BYTES(self) -> int:
         return self.MAX_UPLOAD_SIZE_MB * 1024 * 1024
 
+    # What each upload route really accepts: the smallest limit that applies to
+    # it, in every mode. The guard that bounds the request body and the route
+    # that bounds the file both read these, so the two cannot drift apart.
+    @property
+    def ANALYZE_UPLOAD_CAP_BYTES(self) -> int:
+        return min(self.TREEQ_DEMO_MAX_UPLOAD_SIZE_BYTES, self.MAX_UPLOAD_SIZE_BYTES)
+
+    @property
+    def RUN_V2_UPLOAD_CAP_BYTES(self) -> int:
+        return min(self.RUN_V2_MAX_UPLOAD_BYTES, self.ANALYZE_UPLOAD_CAP_BYTES)
+
     # ALLOWED_LAS_EXTENSIONS / ALLOWED_IMAGE_EXTENSIONS and their list
     # properties were here and nothing read them. The accepted set is
     # upload_validation.ANALYZE_EXTENSIONS, which is what the pipeline can
@@ -138,6 +156,12 @@ class Settings(BaseSettings):
     #: where the socket peer is the proxy and every caller otherwise shares one
     #: bucket — which throttles the whole world to RATE_LIMIT_UPLOAD together.
     TRUST_PROXY_HEADERS: bool = False
+
+    #: How many proxies of yours a request passes through. Only the last this
+    #: many entries of X-Forwarded-For were written by them; the caller can put
+    #: anything before those. Too low limits everyone behind the outer proxy
+    #: together, too high lets callers choose their own address.
+    TRUSTED_PROXY_HOPS: int = 1
 
 
 @lru_cache

@@ -228,6 +228,11 @@ deliberately **not** a project dependency — nothing in the pipeline reads `.xl
 
 ## Evaluation results
 
+**The circle fit changed on 2 January 2027**, and with it most diameters below.
+Sections 1 to 5 and the buttress analysis describe the earlier fit, whose
+artefact is `docs/evidence/cameroon_61/result.json` at commit `be17325`. The
+current figures are [at the end of this document](#2-january-2027-a-new-circle-fit).
+
 Derived 2026-08-20 by `services/ml/scripts/derive_cameroon_evidence.py`, committed
 at `docs/evidence/cameroon_61/result.json` (sha256
 `6fdf6121b9c1e7dca984ff46eac8846fae39d0bdb5c4b7a3563cccb14de2e231`), wired into
@@ -686,3 +691,65 @@ threshold (0.60) was chosen by sweeping candidate values of that one
 statistic against the false-alarm count and the largest miss, the same
 style `qsm.py`'s own `MIN_DBH_FIT_QUALITY` comment uses to justify its 0.80,
 not by searching for a differently-computed quantity until one worked.
+
+## 2 January 2027: a new circle fit
+
+`qsm.measure_dbh` chooses and refuses circles differently from pipeline 0.5.1 on;
+[DBH_SUPPORT.md](DBH_SUPPORT.md) has the rules and why. They were chosen on
+synthetic stems and committed before this cohort was run, and nothing was changed
+after seeing it.
+
+| | earlier fit | now | |
+|---|---:|---:|---|
+| trees the product reports | 27 | **27** | |
+| DBH MAE over them | 1.37 cm | **1.26 cm** | better |
+| worst of them | 8.92 cm | **9.13 cm** | |
+| DBH MAE, all 60 forced | 11.25 cm | **12.42 cm** | worse |
+| DBH bias, all 60 forced | −3.73 cm | **−1.26 cm** | |
+| DBH MAE, stems under 50 cm, forced | 1.68 cm | **2.15 cm** | worse |
+| DBH MAE, 50-100 cm, forced | 11.55 cm | **15.39 cm** | worse |
+| DBH MAE, 100 cm and over, forced | 43.56 cm | **41.22 cm** | |
+| Chave from our own measurement, median error | 27.3% | **30.8%** | worse |
+| T-VER from our own measurement, median error | 29.3% | **31.4%** | worse |
+| Chave from the tape, median error | 14.0% | 14.0% | no measurement in it |
+
+The trees the product answers for got slightly better, and what it would say if
+forced to answer got worse. Both belong here. The carbon rows are forced
+ones too: they use all 60 trees, 33 of which the product refuses.
+
+What still holds from the sections above:
+
+- **The gate is not a correctness test.** Tree 95 is still reported, now at
+  11.27 cm against a taped 20.4, with a perfect score. Its points do lie on a
+  circle of that size.
+- **The fit quality still tells good from bad**, and better than before: its rank
+  correlation with the error is -0.81, from -0.72. Unsupported circles now score
+  zero instead of a middling number.
+- **`DBH_FIT_BUTTRESS_SUSPECT` at 0.60** flags 24 of the 60 instead of 23, still
+  with no tree under 50 cm among them. Their mean error is 28.0 cm against 2.1
+  for the rest.
+
+What no longer holds: tree 99 was the example of a poor fit landing on the right
+answer, 108.5 cm. It now reads 114.9 and scores zero. The table in section 2c was
+made with the earlier fit and not repeated, so read it as the reason the 120 cm
+ceiling stayed, not as what the code does today.
+
+## What an upload returns
+
+Every figure above comes from 20,000 points a tree. An upload keeps up to 200,000
+and goes through `process_points`, and on this cohort the two differ:
+
+| 61 tropical trees | trees reported | DBH MAE | median | worst | height MAE | volume MAPE |
+|---|---:|---:|---:|---:|---:|---:|
+| 20,000 points, the sections above | 27 | 1.26 cm | | 9.13 cm | 2.36 m | 18.8% |
+| sent as a single tree | 27 | **1.47 cm** | 0.79 cm | 8.87 cm | 2.36 m | 19.9% |
+| sent as a plot | 28 | 1.51 cm | 1.11 cm | 8.60 cm | 2.39 m | 18.1% |
+
+The README and the landing page quote the second row. The first two rows are the
+same 27 trees, and the larger file reads worse on 17 of them. Tree 28 is the
+largest change: 33.5 cm by tape, 32.0 at 20,000 points and 37.2 through the
+upload path. Without it the two are 1.25 and 1.38 cm. Why more points should read
+worse has not been looked into, and with 27 trees it may not be a pattern.
+
+The other 34 files get no diameter.
+[DEMOL_EVIDENCE_CHAIN.md](DEMOL_EVIDENCE_CHAIN.md) has the command.

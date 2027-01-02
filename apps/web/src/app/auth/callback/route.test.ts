@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const { exchangeCodeForSession } = vi.hoisted(() => ({ exchangeCodeForSession: vi.fn() }));
 
 vi.mock('@/lib/supabase-server', () => ({
-  createClient: () => ({ auth: { exchangeCodeForSession } }),
+  createClient: async () => ({ auth: { exchangeCodeForSession } }),
 }));
 
 import { GET } from './route';

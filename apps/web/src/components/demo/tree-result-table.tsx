@@ -15,10 +15,9 @@ import {
 /**
  * What to say about one measured row beyond its numbers.
  *
- * Two things the pipeline knows and the table used to drop: how well the circle
- * fit explained the stem, and how far the second carbon model lands from the
- * first. A table where every row looks equally certain is a table that hides
- * which rows are not.
+ * The circle's inlier share and the difference between carbon models are
+ * diagnostics. Neither determines per-tree accuracy, and their absence does
+ * not establish that a result is ready for use.
  */
 function rowCaveat(row: MeasuredRow): string | null {
   const notes: string[] = [];
@@ -36,7 +35,35 @@ const decimal = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 2,
 });
 
+function formatEstimate(value: number | null): string {
+  return value === null ? 'ไม่มีผล' : decimal.format(value);
+}
+
+type Quantity = NonNullable<ResultViewModel['assessment']>['entities'][number]['quantities'][number];
+
+function QuantityCell({ value, assessment }: { value: number | null; assessment?: Quantity }) {
+  const reason = assessment?.reason_codes[0];
+  const description = reason === 'NON_POSITIVE_LEGACY_MEASUREMENT'
+    ? 'ค่าขนาดเดิมเป็นศูนย์หรือติดลบ จึงไม่ใช้เป็นผลวัดในรายงานนี้'
+    : reason === 'NOT_REPORTED_IN_LEGACY'
+      ? 'รายงานเดิมไม่มีค่านี้ ไม่ได้หมายความว่าโปรแกรมเคยปฏิเสธการวัดค่านี้'
+      : 'ค่าจากรายงานเดิม ยังไม่มีบริบทวิธีวัดและสมมติฐานครบตามเกณฑ์รายงาน';
+  return (
+    <td className="px-3 py-3 tabular-nums" title={assessment ? description : undefined}>
+      {formatEstimate(assessment ? assessment.value : value)}
+      {assessment ? (
+        <span className="mt-1 block text-[0.6875rem] text-canopy">
+          {assessment.status === 'provisional' ? 'ชั่วคราว' : 'ยังรายงานไม่ได้'}
+        </span>
+      ) : null}
+    </td>
+  );
+}
+
 export function TreeResultTable({ view }: { view: ResultViewModel }) {
+  const assessed = new Map(view.assessment?.entities.map((entity) => [entity.tree_id, entity]) ?? []);
+  const quantity = (treeId: number, name: Quantity['name']) =>
+    assessed.get(treeId)?.quantities.find((item) => item.name === name);
   const rows = [
     ...view.measuredRows.map((row) => ({ kind: 'measured' as const, treeId: row.treeId, row })),
     ...view.excludedRows.map((row) => ({ kind: 'excluded' as const, treeId: row.treeId, row })),
@@ -79,10 +106,10 @@ export function TreeResultTable({ view }: { view: ResultViewModel }) {
                 <th scope="row" className="px-3 py-3 text-left font-mono font-normal text-canopy">
                   {entry.treeId}
                 </th>
-                <td className="px-3 py-3 tabular-nums">{decimal.format(entry.row.dbhCm)}</td>
-                <td className="px-3 py-3 tabular-nums">{decimal.format(entry.row.heightM)}</td>
-                <td className="px-3 py-3 tabular-nums">{decimal.format(entry.row.carbonKg)}</td>
-                <td className="px-3 py-3 tabular-nums">{decimal.format(entry.row.co2eqKg)}</td>
+                <QuantityCell value={entry.row.dbhCm} assessment={quantity(entry.treeId, 'dbh')} />
+                <QuantityCell value={entry.row.heightM} assessment={quantity(entry.treeId, 'height')} />
+                <QuantityCell value={entry.row.carbonKg} assessment={quantity(entry.treeId, 'carbon_stock')} />
+                <QuantityCell value={entry.row.co2eqKg} assessment={quantity(entry.treeId, 'co2_stock_mass')} />
                 <td className="px-3 py-3 font-mono text-[0.6875rem] font-medium tracking-wide text-canopy">
                   {rowCaveat(entry.row) ? (
                     <>
@@ -92,7 +119,7 @@ export function TreeResultTable({ view }: { view: ResultViewModel }) {
                       </span>
                     </>
                   ) : (
-                    'READY'
+                    'REPORTED'
                   )}
                 </td>
               </tr>
@@ -110,7 +137,7 @@ export function TreeResultTable({ view }: { view: ResultViewModel }) {
                 <td className="px-3 py-3 text-canopy">—</td>
                 {/* Red and bold, at the designer's request: this is the one status
                     a judge must not skim past, and the muted terracotta read as
-                    decoration next to READY. The cell also used to carry three
+                    decoration next to the reported-result status. The cell also used to carry three
                     type sizes - a 10px badge, a 12px reason, and the row's own 14px
                     - so the column looked accidental. Now it is two, and they mean
                     something: 11px mono for the label, body size for the prose. */}

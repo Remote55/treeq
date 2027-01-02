@@ -1,0 +1,54 @@
+{
+  "generatedAt": "2026-09-10T17:15:53.991Z",
+  "nodeVersion": "v24.15.0",
+  "safety": {
+    "realCredentialsUsed": false,
+    "realNetworkRequests": 0,
+    "largeAllocationsExecuted": false,
+    "productionFilesEdited": false
+  },
+  "sourceSha256": {
+    "apps/web/src/lib/demo-runtime.ts": "a80b2db896abc86b7346ab5c08ca1184e5d579f1c64d3b27c271bb68c2818605",
+    "apps/web/src/lib/api.ts": "fa4848899ed06ce5ef36c47c9c01b32f2d3c8ed3071deec79335aa65b1ab9533",
+    "apps/web/src/app/(dashboard)/dashboard/viewer/page.tsx": "3c7d4037775afceedb3d7623d9da5dbe908b677daf18094cf529ecd4b0c7fb1c",
+    "apps/web/src/lib/ply-loader.ts": "a28832ea74f215f79dd83e960c28216d8def24d9de977c5dcbbbae5ea82c03fb",
+    "apps/web/src/app/auth/callback/route.ts": "ffe0a92e791544a45642ede10b7783db4c91d82688d3120a0e1019bcdd3ee326"
+  },
+  "findings": {
+    "W01": {
+      "reproduced": true,
+      "captured": {
+        "url": "https://audit-owned.trycloudflare.com/api/v1/upload/species",
+        "authorization": "Bearer FAKE_AUDIT_SESSION_TOKEN"
+      },
+      "scope": "Actual runtime and API modules; fake session and mocked fetch only. No CORS/browser exploit tested."
+    },
+    "W02": {
+      "reproduced": true,
+      "pickerDisabledDuringAnalysis": false,
+      "displayedFile": "B.ply",
+      "displayedCloudCoordinates": [
+        7,
+        8,
+        9
+      ],
+      "resultWasFromFile": "A.ply",
+      "evidenceLabel": "ผลการแยกจาก pipeline · ชุดเดียวกับที่ใช้คำนวณ",
+      "scope": "Actual viewer handlers under a small hook harness; fake one-point files and API promises. No DOM/browser verification."
+    },
+    "W03": {
+      "reproduced": true,
+      "inputBytes": 115,
+      "requestedFloat32Values": 3000000000,
+      "requestedBytes": 12000000000,
+      "largeMemoryAllocated": false,
+      "caught": "AUDIT_ALLOCATION_INTERCEPTED",
+      "scope": "Actual PLY parser; Float32Array constructor intercepted before allocation. No large allocation executed."
+    },
+    "W04": {
+      "reproduced": true,
+      "redirectUrl": "https://treeqcarbon.vercel.app@example.invalid/",
+      "scope": "Actual callback module with mocked successful exchange and redirect. No real confirmation code or navigation."
+    }
+  }
+}

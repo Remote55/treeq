@@ -1,5 +1,5 @@
 {
-  "analyzed_commit": "da31e308f0c39814b81c72c95d41680a646d58e7",
+  "analyzed_commit": "3292bef2bc8df19bdd62330d867a0b5431a89e95",
   "artifacts": {
     "input": {
       "path": "/demo/input.ply",
@@ -8,12 +8,12 @@
     },
     "result": {
       "path": "/demo/result.json",
-      "sha256": "500e91e50897bd257955f7157442df0b2277591335f2ed770590e4caea7acece",
-      "size_bytes": 6598
+      "sha256": "c41030c2b2fe415238e52affbd2bb8ff3fe70433021eb6339039495b7b57192f",
+      "size_bytes": 6708
     },
     "segmented": {
       "path": "/demo/segmented.ply",
-      "sha256": "e729354e5b0d458415e6f614b5ab09a36e37e1a01b1ff499b7832e6932fe6173",
+      "sha256": "2909f4bf76106a38ed9d6a85c862617950d0901c2e50dadba187ba12ae161c91",
       "size_bytes": 1886824
     }
   },
@@ -25,21 +25,21 @@
       "scope": "deterministic_fixture_not_accuracy_or_credit_validation"
     },
     "species": "stub",
-    "version": "0.4.0"
+    "version": "0.5.1"
   },
   "release": {
     "backup_video": null,
     "status": "candidate"
   },
   "result": {
-    "total_carbon_kg": 1035.93,
-    "total_co2eq_kg": 3798.38,
+    "total_carbon_kg": 1036.16,
+    "total_co2eq_kg": 3799.27,
     "total_trees": 3
   },
   "schema_version": 1,
   "source": {
     "core_manifest_path": "docs/evidence/core_demo_manifest.json",
-    "core_manifest_sha256": "e4df1d0f96370365bdf4c38dca58b5cb13524cc505e8c4857c1721c8347481be"
+    "core_manifest_sha256": "0dd57cb6dbe9ba9df9738dd7f827f640cf63c6949f7106b126696a052fe7c088"
   },
   "viewer": {
     "original": true,

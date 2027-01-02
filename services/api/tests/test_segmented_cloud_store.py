@@ -123,3 +123,92 @@ def test_commit_declines_a_file_the_pipeline_never_wrote(tmp_path: Path) -> None
     path.write_bytes(b"")
     assert store.commit(cloud_id, path) is None
     assert store.get(cloud_id) is None
+
+
+def test_a_restarted_reader_enforces_the_original_expiry(tmp_path: Path) -> None:
+    writer, clock = _store(tmp_path, ttl_seconds=60)
+    cloud_id = writer.put(b"expires across workers")
+    reader = SegmentedCloudStore(root=tmp_path, clock=clock, ttl_seconds=9999)
+    clock.advance(59)
+    assert reader.get(cloud_id) == b"expires across workers"
+    clock.advance(1)
+    assert reader.get(cloud_id) is None
+    assert not (tmp_path / f"{cloud_id}.ply").exists()
+
+
+def test_restart_counts_previous_workers_files_against_the_cap(tmp_path: Path) -> None:
+    writer, clock = _store(tmp_path, max_entries=2)
+    first = writer.put(b"first")
+    clock.advance(1)
+    second = writer.put(b"second")
+    clock.advance(1)
+    restarted = SegmentedCloudStore(root=tmp_path, clock=clock, max_entries=2)
+    third = restarted.put(b"third")
+    assert restarted.get(first) is None
+    assert restarted.get(second) == b"second"
+    assert restarted.get(third) == b"third"
+    assert len(list(tmp_path.glob("*.ply"))) == 2
+
+
+def test_untracked_legacy_file_is_not_served_as_if_it_has_a_fresh_ttl(tmp_path: Path) -> None:
+    store, _ = _store(tmp_path)
+    cloud_id = "legacy_file_without_record"
+    (tmp_path / f"{cloud_id}.ply").write_bytes(b"unknown lifetime")
+    assert store.get(cloud_id) is None
+    assert not (tmp_path / f"{cloud_id}.ply").exists()
+
+
+def test_corrupt_expiry_metadata_cannot_fall_back_to_the_payload(tmp_path: Path) -> None:
+    store, clock = _store(tmp_path)
+    cloud_id = store.put(b"payload with broken metadata")
+    (tmp_path / f"{cloud_id}.json").write_text('{"expires_at": "invalid"}', encoding="ascii")
+    reader = SegmentedCloudStore(root=tmp_path, clock=clock)
+    assert reader.get(cloud_id) is None
+
+
+def test_extreme_json_integer_timestamp_is_discarded_without_overflow(tmp_path: Path) -> None:
+    import json
+
+    store, clock = _store(tmp_path)
+    cloud_id = store.put(b"invalid timestamp")
+    (tmp_path / f"{cloud_id}.json").write_text(
+        json.dumps({"version": 1, "created_at": 10**400, "expires_at": 10**401}),
+        encoding="ascii",
+    )
+    reader = SegmentedCloudStore(root=tmp_path, clock=clock)
+    assert reader.get(cloud_id) is None
+
+
+def test_commit_rejects_a_path_outside_its_reservation(tmp_path: Path) -> None:
+    import pytest
+
+    store, _ = _store(tmp_path / "store")
+    cloud_id, _ = store.reserve()
+    other = tmp_path / "unrelated-file.ply"
+    other.write_bytes(b"leave this file untouched")
+    with pytest.raises(ValueError, match="reserved"):
+        store.commit(cloud_id, other)
+    assert other.read_bytes() == b"leave this file untouched"
+
+
+def test_locked_expired_file_does_not_break_valid_reads(tmp_path: Path, monkeypatch) -> None:
+    store, clock = _store(tmp_path, ttl_seconds=60)
+    expired = store.put(b"held by another reader")
+    clock.advance(30)
+    valid = store.put(b"still valid")
+    clock.advance(30)
+    locked_path = tmp_path / f"{expired}.ply"
+    original_unlink = Path.unlink
+
+    def locked_unlink(path, *args, **kwargs):
+        if path == locked_path:
+            raise PermissionError("simulated Windows open file handle")
+        return original_unlink(path, *args, **kwargs)
+
+    with monkeypatch.context() as context:
+        context.setattr(Path, "unlink", locked_unlink)
+        assert store.get(valid) == b"still valid"
+        assert store.get(expired) is None
+        assert locked_path.exists()
+    assert store.get(expired) is None
+    assert not locked_path.exists()

@@ -10,12 +10,14 @@
 - Baseline: `tlsep` — **Implemented**.
 - PointNet++: **Experimental**, not promoted; reviewed evidence never changes the default automatically.
 - Wan 2021 held-out: Wood IoU `0.418`, Leaf IoU `0.808`, Mean IoU `0.613`, accuracy `0.831`. The held-out loader was also used for best-epoch selection.
-- Demol isolated-tree validation (65 trees): DBH MAE `0.898318 cm`; Volume MAPE `11.520556%`. This is not an eight-stage or carbon validation.
-- Cameroon destructive tropical validation (61 trees, 60 measurable): DBH MAE `1.369868 cm` over the `27` trees the shipped gate passes, `33` refused; ungated DBH MAE `11.254575 cm` over all `60` measurable trees when forced to answer. This cohort mean is not an upper bound on individual-tree error.
-- Cameroon field-geometry allometric AGB, scored against harvested mass: Chave 2014 median APE `13.999223%` against T-VER `20.850468%`. The Chave median paired APE difference (cloud geometry minus field geometry) is `5.800567` percentage points, not a causal error decomposition. These clouds arrive leaf-stripped and are single trees, so this validates neither stage 5 nor stages 1-4, and Cameroon is not Thailand.
+- What an uploaded single-tree file returns, at 200,000 points: DBH MAE `1.00102 cm` over `61` of `65` Belgian trees and DBH MAE `1.465556 cm` over `27` of `61` tropical ones; the rest get no diameter. The two lines below measure the same trees on 20,000 points.
+- Demol isolated-tree validation (65 trees): DBH MAE `0.970622 cm` over the `61` trees the shipped gate passes; ungated DBH MAE `1.261823 cm` and Volume MAPE `12.709844%` over all `65`. This is not an eight-stage or carbon validation.
+- Cameroon destructive tropical validation (61 trees, 60 measurable): DBH MAE `1.256633 cm` over the `27` trees the shipped gate passes, `33` refused; ungated DBH MAE `12.422155 cm` over all `60` measurable trees when forced to answer. This cohort mean is not an upper bound on individual-tree error.
+- Cameroon field-geometry allometric AGB, scored against harvested mass: Chave 2014 median APE `13.999223%` against T-VER `20.850468%`. The Chave median paired APE difference (cloud geometry minus field geometry) is `11.625593` percentage points, not a causal error decomposition. These clouds arrive leaf-stripped and are single trees, so this validates neither stage 5 nor stages 1-4, and Cameroon is not Thailand.
+- FOR-instance V2 forest plots: `815` of `1654` trees found in `29` plots, precision `0.661`; mean F1 over the `9` collections `0.6068`, but only `0.2857` in the one tropical collection (`24` trees). `5` trees got a diameter, and there is no field diameter to check those against.
 - Independent PointNet review: verdict `FAIL_METRICS`; candidate/baseline external macro Wood IoU `0.23728726507501768`/`0.1958779956856453`.
 - Independent downstream candidate/baseline: DBH MAE `1.1591405814498605`/`1.1339476465903928` cm; Height MAE `0.9508502244897976`/`0.5433234000000015` m; Volume MAPE `21.74924193798788`/`18.928262273343613`%; measurable trees `49`/`65`.
-- Deterministic core demo: `3` trees, `1036.09 kg C`, `3798.99 kg CO2e`; analyzed commit `8cf3058c1f61` with a clean worktree.
+- Deterministic core demo: `3` trees, `1036.29 kg C`, `3799.74 kg CO2e`; analyzed commit `d9484bf1a780` with a clean worktree.
 - Species classification: **Stub**. Carbon stock/CO2e estimates are not certified credits.
 <!-- TREEQ_TRUTH_END -->
 
@@ -24,13 +26,13 @@
 ```text
 Input .las/.laz/.ply/.txt/.xyz/.csv
   │
-  ├─ 1. Percentile-grid ground segmentation
+  ├─ 1. Lowest-rank-grid ground segmentation + slope filter
   ├─ 2. KNN-IDW height normalization
-  ├─ 3. Max-Z CHM + morphology
-  ├─ 4. Local maxima + watershed tree segmentation
+  ├─ 3. (CHM ไม่ได้ใช้ในเส้นทางนี้แล้ว)
+  ├─ 4. Stem-seeded shortest-path tree segmentation
   ├─ 5. tlsep/PCA wood-leaf baseline
   │       └─ PointNet++ backend: Experimental, ต้องระบุ checkpoint
-  ├─ 6. RANSAC DBH + max-Z height + taper volume
+  ├─ 6. Closest-circle DBH + top height + tracked stem volume
   ├─ 7. Species classification: Stub / caller-supplied default
   └─ 8. species_db allometric or Chave fallback
           ↓
@@ -49,19 +51,16 @@ Algorithm identity ของแต่ละ run ถูกแนบใน `metada
 ## Step 1: Ground segmentation
 
 **Status:** Implemented
-**Code identity:** `percentile_grid`
+**Code identity:** `lowest_rank_grid_slope_filter`
 **File:** `services/ml/pipeline/ground_classification.py`
 
-โค้ดแบ่งแกน XY เป็น grid ขนาด default 1 เมตร หา percentile ที่ 5 ของ Z ในแต่ละ cell
-แล้วจัดจุดที่สูงไม่เกิน candidate ground + 0.3 เมตรเป็น ground
+โค้ดแบ่งแกน XY เป็นช่องขนาด 1 เมตร ใช้จุดที่ต่ำเป็นอันดับ 3 ของช่องเป็นระดับพื้น (ช่องที่มีจุดน้อยใช้อันดับ 1–2)
+ช่องที่ระดับพื้นสูงกว่าช่องข้างเคียงเกินความชัน 45° บวก 0.5 เมตร ถือว่าเป็นใต้เรือนยอด ไม่มีพื้นในช่องนั้น
+จุดต่ำต้องมีจุดต่ำอื่นยืนยันรวมกันอย่างน้อย 6 จุด ไม่อย่างนั้นถือว่าเป็นสัญญาณหลงใต้ดิน ไม่ใช้เป็นพื้นเช่นกัน นับจากช่องเดียวกันกับ 8 ช่องรอบๆ ก่อน ถ้าไม่พอ นับจุดในรัศมี 10 เมตรที่อยู่บนระนาบเดียวกัน (ราบ หรือเอียง 0.5 ไปทางใดทางหนึ่งใน 8 ทิศ คลาดได้ไม่เกินความชัน 0.3 บวก 0.5 เมตร) เพราะใต้เรือนยอดทึบพื้นจริงก็โผล่มาแค่จุดสองจุด ทางหลังนี้ใช้ไม่ได้ถ้าช่องรอบๆ เป็นผิวเรียบอยู่เหนือจุดนั้นแล้ว เพราะผิวเรียบคือพื้นจริง ส่วนใต้เรือนยอดไม่เรียบ
+แล้วจัดจุดที่สูงไม่เกินระดับพื้น + 0.3 เมตรเป็น ground
 
 ```python
-classify_ground_array(
-    points,
-    grid_resolution=1.0,
-    percentile=5.0,
-    z_threshold=0.3,
-)
+classify_ground_array(points, grid_resolution=1.0, z_threshold=0.3)
 ```
 
 นี่เป็น heuristic ที่อ้างอิงแนวคิด ground filtering แต่ **ไม่ใช่ Cloth Simulation Filter (CSF)**
@@ -80,8 +79,8 @@ classify_ground_array(
 
 ## Step 3: Canopy Height Model
 
-**Status:** Implemented
-**Code identity:** `max_z_morphology`
+**Status:** Implemented แต่ `process_points` ไม่ได้เรียกแล้ว ขั้นแยกต้นไม่ใช้ raster เก็บไว้เป็นตัวเทียบ
+**Code identity:** `not_run` (ผลที่ออกก่อนเปลี่ยนวิธีบันทึกไว้เป็น `max_z_morphology`)
 **File:** `services/ml/pipeline/canopy_height_model.py`
 
 Rasterize maximum normalized Z ต่อ cell ที่ resolution default 0.5 เมตร แล้วใช้ morphological closing
@@ -93,15 +92,16 @@ pit-free เป็น Phase 2 target ที่ระบุใน source comments
 ## Step 4: Individual-tree segmentation
 
 **Status:** Implemented
-**Code identity:** `watershed`
-**File:** `services/ml/pipeline/tree_segmentation.py`
+**Code identity:** `stem_seeded_shortest_path`
+**File:** `services/ml/pipeline/tree_segmentation.py` (`segment_trees`)
 
-1. ตัด CHM ต่ำกว่า `min_height=4.0 m`
-2. หา local maxima ด้วย `min_distance=3` pixels
-3. ใช้ maxima เป็น markers ของ watershed บน negative CHM
-4. map labels กลับไปยัง points และไม่ assign จุดต่ำกว่า 1.5 เมตร
+1. หาลำต้นจากจุดที่สูง 0.5–5 เมตร ตรงไหนมีจุดต่อเนื่องในแนวตั้งเด่นกว่ารอบข้าง ตรงนั้นคือลำต้น
+2. ให้แต่ละลำต้นรับจุดที่เดินมาถึงได้ด้วยระยะทางสั้นที่สุดผ่านตัว point cloud
+3. เรือนยอดที่ไม่มีลำต้นไหนเดินถึง ใช้ยอดเป็นจุดเริ่มแทน
+4. ตัดสิ่งที่เตี้ยกว่า 3 เมตรหรือมีจุดน้อยกว่า 10 จุดออก จุดที่ต่ำกว่า 0.2 เมตรไม่เป็นของต้นไหน
 
-ผลคือ integer tree IDs โดย `0` หมายถึง unassigned
+ผลคือ integer tree IDs โดย `0` หมายถึง unassigned ที่มาของวิธีและผลวัดอยู่ใน
+[TREE_DETECTION.md](TREE_DETECTION.md) วิธีเดิม (`watershed_segmentation`) เก็บไว้เป็นตัวเทียบ
 
 ## Step 5: Wood-leaf segmentation
 
@@ -134,22 +134,18 @@ reproducible independent real test พร้อมกัน
 ## Step 6: QSM-derived geometry
 
 **Status:** Implemented with limitations
-**Code identity:** `ransac_dbh_maxz_height_taper_volume`
+**Code identity:** `closest_circle_dbh_tracked_stem_taper_tree` (ก่อน 0.5.0 คือ `ransac_dbh_maxz_height_taper_volume`)
 **File:** `services/ml/pipeline/qsm.py`
 
-- DBH: RANSAC circle fit จาก wood points ใน slice รอบ 1.3 เมตร หนา 0.3 เมตร
-- Height: maximum normalized Z ของ points ที่ส่งเข้า QSM
-- Stem volume: `π/4 × DBH² × H × 0.50`
-- Branch volume: `0.0`
-- `n_cylinders`: `1` ใน default path
+- **DBH** จาก wood points ใน slice รอบ 1.3 เมตร หนา 0.3 เมตร เลือกวงกลมที่อยู่ใกล้จุดที่สุด แล้วปรับละเอียดอีกรอบ
+  ปฏิเสธเมื่อจุด 90% กองอยู่ในส่วนโค้งที่แคบกว่า 100 องศา หรือขนาดยังกำกวมเกิน ±5 ซม. โดยเผื่อว่าลำต้นไม่กลมไว้ 10% ต้นที่ใหญ่กว่าราว 55 ซม. จึงต้องเห็นมากกว่าด้านเดียว ดู [DBH_SUPPORT.md](DBH_SUPPORT.md)
+- **ความสูง** จุดสูงสุด ยกเว้นจุดเดียวหรือสองจุดที่ลอยเหนือต้นไม้โดยมีช่องว่างข้างใต้เกิน 2 เมตร
+- **ปริมาตรลำต้น** ไล่วัดลำต้นขึ้นไปทีละแผ่น (`track_stem`) ถ้าตามได้ไม่ถึง 5 แผ่นใช้ `π/4 × DBH² × H × 0.403`
+- **ปริมาตรทั้งต้น** `π/4 × DBH² × H × 0.587` ส่วนกิ่งคือค่านี้ลบลำต้น ไม่ได้วัดกิ่งโดยตรง
 
-ไฟล์มีฟังก์ชัน `estimate_volume_sectional()` สำหรับทดลอง stacked cylinders แต่ `compute_qsm()`
-จงใจใช้ taper equation เพราะ sectional method overestimate เมื่อ heuristic wood points ยังมี crown/branch blobs
-ดังนั้น implementation นี้ **ไม่ใช่ full TreeQSM**, ไม่มี skeleton/branch-axis cylinders และห้ามเคลม branch volume
+ดังนั้น implementation นี้ **ไม่ใช่ full TreeQSM** และห้ามเคลมว่าวัดปริมาตรกิ่ง
 
-Demol isolated-tree validation 65 ต้นให้ DBH MAE 0.898318 cm, Height MAE 0.543323 m
-และ Volume MAPE 11.520556% ภายใต้ preprocessing เฉพาะของ evaluation script
-ผลนี้ไม่ใช่ full eight-stage หรือ carbon validation
+ความแม่นบนต้นเดี่ยวอยู่ใน truth snapshot ด้านบน ไม่ใช่ full eight-stage หรือ carbon validation
 
 ## Step 7: Species classification
 
@@ -193,19 +189,19 @@ TGO Forestry Guideline 2017 ต้นฉบับยังเป็นงาน�
 
 ```json
 {
-  "pipeline_version": "0.3.0",
+  "pipeline_version": "0.5.1",
   "git_commit": "<40-character commit>",
   "git_dirty": false,
   "wood_leaf_backend": "tlsep",
   "checkpoint_sha256": null,
   "input_sha256": "<normalized XYZ SHA-256>",
   "algorithms": {
-    "ground_segmentation": "percentile_grid",
+    "ground_segmentation": "lowest_rank_grid_slope_filter",
     "height_normalization": "knn_idw",
-    "chm": "max_z_morphology",
-    "tree_segmentation": "watershed",
+    "chm": "not_run",
+    "tree_segmentation": "stem_seeded_shortest_path",
     "wood_leaf": "tlsep",
-    "qsm": "ransac_dbh_maxz_height_taper_volume",
+    "qsm": "closest_circle_dbh_tracked_stem_taper_tree",
     "species": "stub",
     "allometric": "species_db_or_chave_fallback"
   },

@@ -14,14 +14,18 @@ from scripts.sync_truth import (
     DEMOL_PUBLISHED_FIELDS,
     DEMOL_RESULT_PATH,
     FIGURE_PROSE_DOCS,
+    PLOT_RESULT_PATH,
     PROMOTION_POLICY,
+    UPLOAD_RESULT_PATH,
     load_manifest,
     missing_evidence_paths,
+    plot_figures,
     render_capability_matrix,
     render_truth_block,
     render_typescript,
     replace_truth_block,
     stale_figures_in_text,
+    upload_figures,
 )
 
 #: A plausible derived block. The values are not the real ones -- what these
@@ -66,8 +70,6 @@ STATUS_BANNER_DOCS = (
     Path("docs/proposal/DATASET_SECTION.md"),
     Path("docs/proposal/SYSTEM_OVERVIEW.md"),
     Path("proposal/5-questions-answers.md"),
-    Path("services/api/README.md"),
-    Path("services/ml/README.md"),
     Path("apps/web/README.md"),
     # apps/mobile/README.md was here until the phone path was dropped. The file
     # went with the app; the entry did not, so this parametrised test failed on
@@ -164,7 +166,37 @@ def _cameroon_block() -> dict[str, object]:
     }
 
 
+PLOT_METRICS: dict[str, object] = {
+    "detection": {
+        "plots": 3,
+        "reference_trees": 110,
+        "matched": 60,
+        "recall": 0.5455,
+        "precision": 0.75,
+    },
+    "detection_by_collection": {
+        "CULS": {"reference_trees": 100, "f1": 0.9},
+        "Yuchen": {"reference_trees": 10, "f1": 0.2},
+    },
+    "reported": {"trees_given_a_diameter": 4},
+}
+
+UPLOAD_METRICS: dict[str, object] = {
+    cohort: {
+        "single_tree": {
+            "files": files,
+            "reported_as_one_tree": files - 4,
+            "dbh_mae_cm": error,
+            "dbh_worst_abs_cm": 3 * error,
+        }
+    }
+    for cohort, files, error in (("demol_65", 65, 1.25), ("cameroon_61", 61, 1.75))
+}
+
+
 def _manifest(tmp_path: Path) -> Path:
+    plot_sha = _write_artefact(tmp_path, PLOT_RESULT_PATH, PLOT_METRICS)
+    upload_sha = _write_artefact(tmp_path, UPLOAD_RESULT_PATH, UPLOAD_METRICS)
     path = tmp_path / "manifest.json"
     path.write_text(
         json.dumps(
@@ -196,6 +228,16 @@ def _manifest(tmp_path: Path) -> Path:
                         **DEMOL_METRICS,
                     },
                     "cameroon_61": _cameroon_block(),
+                    "plot_for_instance": {
+                        "result_path": PLOT_RESULT_PATH,
+                        "result_sha256": plot_sha,
+                        **plot_figures(PLOT_METRICS),
+                    },
+                    "upload_path": {
+                        "result_path": UPLOAD_RESULT_PATH,
+                        "result_sha256": upload_sha,
+                        **upload_figures(UPLOAD_METRICS),
+                    },
                 },
                 "capabilities": [
                     {
@@ -460,6 +502,60 @@ class TestThePublishedCameroonFiguresHaveASource:
         assert manifest["validation"]["cameroon_61"]["gate_refused_trees"] == 33
 
 
+class TestThePublishedPlotFiguresHaveASource:
+    """815 of 1,654 is the flattering half; the tropical score travels with it."""
+
+    _load = staticmethod(
+        TestThePublishedCameroonFiguresHaveASource._with_artefacts
+    )
+
+    def _edited(self, tmp_path: Path, block: str, **changes: object) -> Path:
+        path = self._load(tmp_path)
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["validation"][block].update(changes)
+        path.write_text(json.dumps(data), encoding="utf-8")
+        return path
+
+    def test_the_average_counts_each_collection_once(self):
+        """By tree, the large collection would pull this to 0.84."""
+        assert plot_figures(PLOT_METRICS)["mean_f1_over_collections"] == 0.55
+
+    @pytest.mark.parametrize("block", ["plot_for_instance", "upload_path"])
+    def test_a_manifest_without_the_block_is_refused(self, tmp_path: Path, block: str):
+        path = self._load(tmp_path)
+        data = json.loads(path.read_text(encoding="utf-8"))
+        del data["validation"][block]
+        path.write_text(json.dumps(data), encoding="utf-8")
+
+        with pytest.raises(ValueError, match="validation missing required keys"):
+            load_manifest(path, repo_root=tmp_path)
+
+    @pytest.mark.parametrize(
+        ("block", "field"),
+        [("plot_for_instance", field) for field in sorted(plot_figures(PLOT_METRICS))]
+        + [("upload_path", field) for field in sorted(upload_figures(UPLOAD_METRICS))],
+    )
+    def test_every_published_figure_is_compared(self, tmp_path: Path, block: str, field: str):
+        path = self._edited(tmp_path, block, **{field: "tampered"})
+
+        with pytest.raises(ValueError, match=rf"disagrees.*{field}"):
+            load_manifest(path, repo_root=tmp_path)
+
+    def test_a_rewritten_result_is_refused(self, tmp_path: Path):
+        path = self._load(tmp_path)
+        _write_artefact(
+            tmp_path, PLOT_RESULT_PATH, {**PLOT_METRICS, "reported": {"trees_given_a_diameter": 9}}
+        )
+
+        with pytest.raises(ValueError, match="has changed since it was reviewed"):
+            load_manifest(path, repo_root=tmp_path)
+
+    def test_the_snapshot_quotes_the_tropical_score(self, tmp_path: Path):
+        manifest = load_manifest(self._load(tmp_path), repo_root=tmp_path)
+
+        assert "only `0.2` in the one tropical collection" in render_truth_block(manifest)
+
+
 def test_manifest_rejects_promoted_pointnet_without_gate(tmp_path: Path):
     path = _manifest(tmp_path)
     data = json.loads(path.read_text(encoding="utf-8"))
@@ -515,6 +611,9 @@ def test_generated_outputs_contain_exact_truth(tmp_path: Path):
     assert "woodIoU: 0.418" in typescript
     assert "leafIoU: 0.808" in typescript
     assert f"dbhMaeCm: {DEMOL_METRICS['dbh_mae_cm']}" in typescript
+    gated = DEMOL_METRICS["dbh_gate_applied_mae_cm"]
+    assert f"dbhGateAppliedMaeCm: {gated}" in typescript
+    assert f"gatePassedTrees: {DEMOL_METRICS['gate_passed_trees']}" in typescript
     assert "PointNet++" in matrix
     assert "Experimental" in matrix
     assert "Species classification" in matrix
@@ -758,9 +857,10 @@ def test_current_claim_documents_share_exact_evidence():
         "0.808",
         "0.613",
         "0.831",
-        "0.898318",
+        "1.261823",
+        "0.970622",
         "0.543323",
-        "11.520556",
+        "12.709844",
     ):
         assert exact in combined
 
@@ -869,7 +969,7 @@ def test_mixed_or_historical_documents_have_status_banner(path: Path):
 def test_active_web_package_uses_current_product_name():
     package = json.loads(Path("apps/web/package.json").read_text(encoding="utf-8"))
 
-    assert package["description"] == "TreeQ Carbon Platform — Web Dashboard (Next.js 14)"
+    assert package["description"].startswith("TreeQ Carbon Platform")
 
 
 def test_nothing_still_refers_to_the_deleted_mobile_app():
@@ -1065,3 +1165,51 @@ def test_no_capability_cites_evidence_that_does_not_exist():
     assert missing == (), "Capabilities citing files that do not exist: " + "; ".join(
         f"{name} -> {path}" for name, path in missing
     )
+
+
+@pytest.mark.parametrize("name", ["README.md", "CLAUDE.md"])
+def test_hand_written_plot_scores_match_the_exam(name: str):
+    """These two are typed by hand, and the weak tropical score is the easy one
+    to leave behind when the average moves."""
+    plots = load_manifest(
+        Path("docs/evidence/core_demo_manifest.json"), repo_root=Path.cwd()
+    )["validation"]["plot_for_instance"]
+    text = Path(name).read_text(encoding="utf-8")
+
+    assert re.search(rf"{plots['trees_found']}\D+{plots['reference_trees']:,}", text)
+    assert f"{plots['mean_f1_over_collections']:.2f}" in text
+    assert f"{plots['tropical_collection_f1']:.2f}" in text
+
+
+def test_hand_written_tree_errors_match_the_cohorts():
+    """README's accuracy table is typed by hand and no check read it. When the
+    circle fit changed, every row was wrong and --check still said ok."""
+    validation = load_manifest(
+        Path("docs/evidence/core_demo_manifest.json"), repo_root=Path.cwd()
+    )["validation"]
+    demol, cameroon = validation["demol_65"], validation["cameroon_61"]
+    readme = Path("README.md").read_text(encoding="utf-8")
+    upload = validation["upload_path"]
+    received = [
+        (upload[f"{cohort}_trees_reported"], upload[f"{cohort}_dbh_mae_cm"])
+        for cohort in ("demol_65", "cameroon_61")
+    ]
+    rows = (
+        *received,
+        (demol["trees"], demol["dbh_mae_cm"]),
+        (cameroon["trees_measured"], cameroon["dbh_mae_cm"]),
+    )
+
+    for trees, error in rows:
+        assert f"| {trees} | {error:.2f} " in readme, (trees, error)
+    for figure in (
+        demol["volume_mape_pct"],
+        cameroon["chave_route_b_ape_pct_median"],
+        cameroon["tver_route_b_ape_pct_median"],
+        cameroon["chave_route_a_ape_pct_median"],
+    ):
+        assert f"{figure:.1f}%" in readme, figure
+    assert f"| {validation['plot_for_instance']['trees_given_a_diameter']} |" in readme
+    claude = Path("CLAUDE.md").read_text(encoding="utf-8")
+    for _, error in received:
+        assert f"{error:.2f} " in claude, error

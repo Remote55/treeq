@@ -1,142 +1,66 @@
-# AGENTS.md — TreeQ Carbon Platform
+# AGENTS.md — TreeQ
 
-> ไฟล์นี้โหลดเข้า context อัตโนมัติ (Codex/Claude/agent อื่น) ทุกครั้งที่เปิด repo นี้
-> **ภาษา:** ตอบผู้ใช้เป็น **ภาษาไทย** (technical terms เป็น EN ได้) · ผู้ใช้เป็น team lead (นักศึกษา)
+สำหรับ AI ทุกตัวที่เปิด repo นี้ ตอบผู้ใช้เป็นภาษาไทย
 
----
+ไฟล์นี้มีแค่คำสั่งกับข้อควรระวังตอนแก้โค้ด เป้าหมาย สถานะ และกติกาหลักของโปรเจกต์อยู่ใน [`CLAUDE.md`](CLAUDE.md) อ่านอันนั้นก่อน
 
-## 👉 อ่านก่อนเริ่มงานเสมอ
+ถ้าเอกสารขัดกับโค้ดให้เชื่อโค้ด ถ้าตัวเลขขัดกันให้เชื่อไฟล์ใน `docs/evidence/`
 
-**`docs/PROJECT_SPEC.md`** = context ฉบับเต็ม (23 numbered sections: §0–§22) — อธิบายทั้งโปรเจกต์: pipeline, allometric,
-backend, web, สถานะจริง, known bugs, roadmap. **อ่านไฟล์นั้นก่อนแตะโค้ด**
-
-เอกสารนี้ (AGENTS.md) = orientation สั้นๆ + คำสั่ง build/run/test + กติกา
-
----
-
-## โปรเจกต์คืออะไร (1 ย่อหน้า)
-
-**TreeQ Carbon Platform** (เดิมชื่อ *CarbonScan AI*) — prototype ประเมินคาร์บอนชีวมวลต้นไม้จาก **3D point cloud**
-ด้วย `tlsep` baseline แยก **ลำต้น(wood)/ใบ(leaf)** → วัด **DBH + ความสูง** → คำนวณ
-**ชีวมวล→carbon stock→CO₂e estimate** จาก `species_db.csv` หรือ Chave fallback พร้อม provenance
-ส่วน PointNet++, photogrammetry, marketplace และ certification ต้องรายงานตามสถานะ Experimental/Planned
-เป้าหมายปัจจุบัน: **ถูกวิทยาศาสตร์ ตีพิมพ์ได้ และใช้งานได้จริง** — ดู CLAUDE.md
-
----
-
-## โครงสร้าง Monorepo
+## อะไรอยู่ตรงไหน
 
 ```
-apps/web/        Next.js 14 (App Router, TS, Tailwind, shadcn) — landing + dashboard + 3D viewer
-services/api/    FastAPI (SQLAlchemy async, asyncpg, Pydantic v2, Alembic) — REST + async-job worker
-services/ml/     Point-cloud pipeline — tlsep default, PointNet++ Experimental, 8-step pipeline + allometric
-docs/            เอกสาร (PROJECT_SPEC.md, ml/, learning/, decisions/, superpowers/)
-proposal/        เอกสารข้อเสนอฉบับเดิม (historical)
-memory/          project memory
+services/ml/    ตัววัดต้นไม้ numpy กับ scipy ไม่ใช้ GPU
+services/api/   FastAPI ตอบผลในคำขอเดียว ไม่มีฐานข้อมูลและไม่มีคิว
+apps/web/       Next.js หน้าแรก หน้าสาธิต และหน้าดูโมเดล 3 มิติ
+contracts/      รูปแบบผลวิเคราะห์ที่ API กับเว็บใช้ร่วมกัน
+docs/evidence/  ผลวัดที่เผยแพร่ แก้ด้วยสคริปต์เท่านั้น
+scripts/        ตัวตรวจว่าเอกสารตรงกับหลักฐาน
 ```
 
----
+`docs/learning/`, `docs/superpowers/`, `docs/handoffs/`, `proposal/` กับ `memory/` เป็นบันทึกเก่า ไม่ใช่สถานะปัจจุบัน
 
-## Build / Run / Test (ต่อ service)
+## คำสั่ง
 
-### Web (`apps/web`)
-```bash
-npm install
-npm run dev            # ต้องมี NEXT_PUBLIC_SUPABASE_URL + ANON_KEY ใน .env.local
-                       #   (ถ้าไม่มี middleware จะข้าม auth ให้ dev เปิดได้ — ดู middleware.ts)
-npm run build          # gate ก่อน deploy เสมอ
-npx tsc --noEmit       # typecheck
-npm run lint
-npx vercel --prod --archive=tgz --yes   # deploy → treeqcarbon.vercel.app
-```
+ทุกส่วนต้องลง `contracts` ก่อน
 
-### API (`services/api`)
-```bash
-python -m venv .venv && .venv/Scripts/activate     # Windows (หรือ source .venv/bin/activate)
-pip install -e .        # หรือ requirements
+```powershell
+# services/ml
+pip install ../../contracts/python
+pip install -e ".[dev]"
+pytest tests/test_qsm_volume.py -q -o addopts=''     # รันเฉพาะไฟล์ที่เกี่ยว ชุดเต็มใช้ราว 29 นาที
+ruff check pipeline/ training/ scripts/ tests/
+
+# services/api
+pip install ../../contracts/python
+pip install -e ".[dev]"
+pytest -q
+mypy app
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
-pytest                  # 79 tests
+
+# โฟลเดอร์หลัก
+pnpm install
+pnpm web:dev
+python scripts/sync_truth.py --check            # เอกสารตรงกับหลักฐานไหม
+python scripts/judge_demo_manifest.py check     # ชุดสาธิตตรงกับ pipeline ที่ commit แล้วไหม
 ```
 
-### ML (`services/ml`)
-```bash
-python -m venv .venv && .venv/Scripts/activate
-pip install -e .
-pytest tests/           # allometric 15+ tests ฯลฯ
-# sanity check คาร์บอน:
-python -c "from pipeline.allometric import calculate_carbon; print(calculate_carbon(30,18,'Tectona grandis').co2eq_kg)"  # ~1233
-# pipeline เต็ม: ดู services/ml/pipeline/main.py + services/api/app/services/pipeline_runner.py
-```
+แก้ไฟล์ใน `services/ml/pipeline/` แล้วต้องสร้างชุดสาธิตใหม่หลัง commit ไม่งั้น CI จะแดง
 
----
+## ข้อควรระวัง
 
-## กติกา / Conventions (สำคัญ — กันพลาดซ้ำ)
+1. Python ห้ามมีตัวอักษรนอก ASCII หน้าจอ Windows เป็น cp874 แล้วโปรแกรมจะล้ม
+2. หน้าแรกของเว็บใช้ server component กับ Tailwind ห้าม styled-jsx เพราะเคยขึ้นเว็บจริงแล้วไม่มีสไตล์
+3. สีจุดใน 3D viewer ต้องแปลง sRGB เป็น linear ด้วย `THREE.Color`
+4. ไฟล์ใน `generated/` สร้างจากสคริปต์ ห้ามแก้เอง
+5. ไฟล์ใน `apps/web/public/demo/` ผูก hash ไว้ ห้ามแก้
+6. ตั้งค่า env บน Vercel ด้วย `vercel env add NAME production --value "<v>" --no-sensitive --force --yes` ส่งผ่าน pipe แล้วได้ค่าว่าง
+7. รายงานและผลทดลองเดิมห้ามเขียนทับ ทำไฟล์ใหม่
 
-1. **Web landing = Tailwind + server component เท่านั้น** — **ห้าม** styled-jsx หรือ canvas 3D
-   (styled-jsx ไม่ SSR ใน App Router → เรนเดอร์ unstyled บน prod มาแล้ว)
-2. **Vercel env var** ต้องตั้งด้วย `vercel env add NAME production --value "<v>" --no-sensitive --force --yes`
-   (pipe/stdin ได้ค่าว่างเมื่อ agent รัน CLI)
-3. **ห้าม emoji ใน `print()` ของ Python บน Windows** (cp874 → uvicorn crash) — ใช้ ASCII
-4. **3D viewer:** vertex color ต้องแปลง sRGB→linear ด้วย `THREE.Color` (ไม่งั้นสีเพี้ยน)
-5. **Honesty ethos:** รายงานตัวเลขจริง + ข้อจำกัด ห้าม oversell (Wood IoU = `0.418`; ห้ามปัดเป็น marketing claim)
-6. **species_db.csv** = source of truth ค่า allometric · **โค้ดคือความจริง** เอกสารเป็น target
-7. อย่าทับไฟล์ report ต้นฉบับ — เซฟเป็นไฟล์ใหม่เสมอ
+## ตัวเลขที่ต้องพูดให้ครบ
 
----
-
-## สถานะปัจจุบัน (2026-07-16)
-
-**✅ เสร็จ:** ML core path ขั้น 1–6/8 (species ขั้น 7 = Stub), allometric tests, deterministic `tlsep`
-core demo พร้อม hashes/provenance, backend sync+async-job, web landing และ 3D viewer ที่แสดง typed provenance
-
-**หลักฐานที่ต้องพูดครบ:** PointNet++ = Experimental; Wan held-out Wood IoU `0.418`, Leaf IoU `0.808`,
-Mean IoU `0.613`, accuracy `0.831` และ held-out loader ถูกใช้เลือก best epoch ด้วย · Demol isolated-tree
-65 ต้น DBH MAE `0.898318 cm`, Height MAE `0.543323 m`, Volume MAPE `11.520556%`;
-ผล Demol ไม่ใช่ full-pipeline/allometric/carbon validation
-
-**⚠️ ค้าง:**
-- Rebrand core surface แล้ว · เหลือ legacy docs/proposal/GitHub-repo-name/logo assets
-- Species classifier (ขั้น 7) = stub → ต้องเทรน ResNet จริง
-- PointNet++ promotion = ต้องมี verified checkpoint/training provenance, independent real test และ DBH/height/volume non-regression
-- Dataset: research+verify open dataset เพิ่มตามคำสั่งอาจารย์ แล้วสร้าง independent final split
-- Deploy API+worker จริง (RunPod/Railway) — ตอนนี้ demo ผ่าน Cloudflare tunnel
-- verify allometric coefficients กับ TGO Guideline 2017
-
----
-
-## สิ่งที่ทำร่วมกันมาล่าสุด (session changelog — ให้ Codex เข้าใจ context ต่อเนื่อง)
-
-เรียงใหม่→เก่า (ดู `git log` ประกอบ):
-1. **Master spec** `docs/PROJECT_SPEC.md` (d033ed0) — เอกสาร context ฉบับเต็ม
-2. **Rebrand → TreeQ Carbon Platform** บน web (aa1ea85) — verify live แล้ว
-3. **Rebuild landing เป็น nature-template** Tailwind ไม่มี 3D (68f168b) — แก้บั๊ก styled-jsx ที่เรนเดอร์พังบน prod
-4. **Premium landing เดิม (3D canvas)** (bcbeb3a) — *ถูกแทนแล้ว* แต่เป็นที่มาของบทเรียน styled-jsx
-5. **แก้ emoji crash** uvicorn บน Windows (6ca8693)
-6. **Async-job backend** (Phase 2) — *ถูกถอดออกแล้ว* ไม่มีผู้เรียกและไม่มี deployment ใดสตาร์ท worker; `/jobs/analyze` ตอบ 202 queued ให้งานที่รันไม่ได้
-7. **Dataset pivot** — อาจารย์ให้ใช้ open dataset เทรน wood-leaf (เลิกเก็บไม้ไทยเอง)
-8. **Wire web viewer → analyze API** + Supabase token (dbcb6df)
-
-> เอกสารเชิงลึกเพิ่มเติม: `docs/ml/PIPELINE.md`, `docs/ml/ALLOMETRIC.md`, `docs/ml/WOODLEAF_RESULTS.md`,
-> `docs/superpowers/plans/2026-07-10-async-job-pipeline.md`
-
----
-
-## Deployment
-
-| ส่วน | Prod | Demo |
-|---|---|---|
-| Web | Vercel `treeqcarbon.vercel.app` | เหมือนกัน |
-| API+ML | (target Railway/RunPod GPU) | Cloudflare quick tunnel → local API |
-| DB/Auth | Supabase | เหมือนกัน |
-
-สคริปต์เปิด backend demo: `C:\Users\Acer\OneDrive\Desktop\CarbonScrip\start_backend.bat`
-
----
-
-## Preferences ของผู้ใช้
-
-- ตอบ **ภาษาไทย** (technical terms EN ได้)
-- **ความถูกต้องมาก่อนความน่าประทับใจ** — กรอบ "ทำให้กรรมการว้าว" เลิกใช้แล้ว
-- **อย่า over-engineer** — prototype ที่เสร็จ > vision สมบูรณ์แต่ไม่เสร็จ
-- ทุก decision ที่มีค่าใช้จ่าย → "นักศึกษาจ่ายไหวไหม"
-- verify ก่อนเคลม — รันจริง/ดูผลจริง อย่าเดา
+- ไฟล์ต้นเดี่ยวที่ผู้ใช้อัปโหลด (200,000 จุด): DBH MAE `1.00102 cm` บน 61 จาก 65 ต้นของเบลเยียม และ `1.465556 cm` บน 27 จาก 61 ต้นของแคเมอรูน ที่เหลือไม่ได้ค่า
+- การทดสอบที่ 20,000 จุดต่อต้น ซึ่งไม่ใช่สิ่งที่ผู้ใช้ได้: Demol 65 ต้น DBH MAE `1.261823 cm` เมื่อบังคับให้ตอบทุกต้น และ `0.970622 cm` บน 61 ต้นที่ระบบยอมตอบ, Height MAE `0.543323 m`, Volume MAPE `12.709844%` ไม่ใช่ผลของทั้งแปลงและไม่ใช่ผลของคาร์บอน
+- ผลบนแปลงป่าจริงอยู่ใน [`PLOT_EVALUATION_PROTOCOL.md`](docs/ml/PLOT_EVALUATION_PROTOCOL.md) แย่กว่าต้นเดี่ยวมาก ห้ามยกตัวเลขต้นเดี่ยวไปอ้างแทน
+- แยกไม้กับใบใช้ `tlsep` ส่วน PointNet++ เป็น Experimental และไม่ผ่านการทดสอบอิสระ ค่า Wood IoU `0.418` ของมันมาจากชุดที่ใช้เลือกโมเดลด้วย
+- ตัวจำแนกชนิดไม้ยังเป็น Stub ผู้ใช้ต้องบอกชนิดเอง
+- ผลเป็นค่าประมาณ ไม่ใช่คาร์บอนเครดิต

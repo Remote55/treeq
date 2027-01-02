@@ -1,0 +1,65 @@
+{
+  "audit_dates_local": ["2026-09-10", "2026-09-11"],
+  "timezone": "Asia/Bangkok",
+  "checkout": "6ae2e4816afe80071d1b60f032d1677facfacee6",
+  "production_code_changed": false,
+  "local_gates": {
+    "sync_truth": {"command": "services/ml/.venv/Scripts/python.exe scripts/sync_truth.py --check", "exit_code": 0, "status": "ok"},
+    "judge_demo_manifest": {"command": "services/ml/.venv/Scripts/python.exe scripts/judge_demo_manifest.py check", "exit_code": 0, "status": "ok"},
+    "ml_allometric": {"cwd": "services/ml", "command": ".venv/Scripts/python.exe -m pytest tests/test_allometric.py -q --no-cov", "passed": 18, "seconds": 0.06, "exit_code": 0},
+    "api_targeted": {"cwd": "services/api", "command": ".venv/Scripts/python.exe -m pytest tests/test_upload_validation.py tests/test_analysis_concurrency.py tests/test_segmented_cloud_store.py tests/test_pipeline_readiness.py -q --no-cov", "passed": 39, "seconds": 2.90, "exit_code": 0},
+    "teak_example": {"input": {"dbh_cm": 30, "height_m": 18, "species": "Tectona grandis"}, "method": "chave_pantropical", "wood_density_kg_m3": 525, "agb_kg": 460.65649467073905, "bgb_kg": 110.55755872097737, "carbon_kg": 268.4706050941067, "co2eq_kg": 984.3922186783911, "co2eq_low_kg": 888.1960987781183, "co2eq_high_kg": 1080.3573546687426}
+  },
+  "ci": {
+    "ml": {
+      "run_id": 34421890849,
+      "url": "https://github.com/Remote55/treeq/actions/runs/34421890849",
+      "sha": "6ae2e4816afe80071d1b60f032d1677facfacee6",
+      "conclusion": "success",
+      "main_suite": {"passed": 732, "skipped": 66, "seconds": 96.73},
+      "repository_contract_suite": {"passed": 166, "skipped": 2, "seconds": 8.39},
+      "allometric_separate_step": {"passed": 18, "seconds": 0.72},
+      "caveat": "Allometric step overlaps the main suite; counts must not be added as unique tests. Raw Demol/Cameroon and checkpoint-dependent checks skip because data are absent. Green CI does not re-run all real-data accuracy evidence."
+    },
+    "web": {
+      "run_id": 34421890904,
+      "url": "https://github.com/Remote55/treeq/actions/runs/34421890904",
+      "sha": "6ae2e4816afe80071d1b60f032d1677facfacee6",
+      "conclusion": "success",
+      "unit_files": 31,
+      "unit_tests_passed": 214,
+      "browser_tests_passed": 72,
+      "lint_typecheck_build": "success"
+    },
+    "api": {
+      "run_id": 34421880365,
+      "url": "https://github.com/Remote55/treeq/actions/runs/34421880365",
+      "sha": "597c21898773bdf3500c4ec1b834ca30ddfc25be",
+      "conclusion": "success",
+      "tests_passed": 108,
+      "warnings": 2,
+      "ruff_mypy_docker_build": "success",
+      "docker_analyze_http_status": 200,
+      "caveat": "Ancestor run, not HEAD. git diff to HEAD contains no API implementation or production ML changes. Docker smoke submits three points and does not prove nonzero tree measurement."
+    }
+  },
+  "public_http": {
+    "origin": "https://treeqcarbon.vercel.app",
+    "method": "GET",
+    "pages": [
+      {"path": "/", "status": 200, "response_bytes": 48190, "html_contains_nsc_2026": true, "html_contains_thai_cameroon": false},
+      {"path": "/demo", "status": 200, "response_bytes": 12136, "html_contains_nsc_2026": true},
+      {"path": "/dashboard/viewer", "status": 200, "response_bytes": 22606, "html_contains_nsc_2026": true},
+      {"path": "/api/runtime-config", "status": 200, "response_bytes": 32, "json": {"apiUrl": null, "hasToken": false}}
+    ],
+    "chrome": "Landing accessibility tree observed on 2026-09-10. It displayed NSC 2026, no public backend, baseline external Wood IoU 0.196 and Demol DBH 0.90 cm. Chrome was unavailable on the resumed turn; further checks used HTTP and CI, not a claimed browser E2E.",
+    "caveat": "HTTP 200 proves page delivery, not hydration, WebGL, login, or live analysis. Runtime handoff can still supply a per-session backend. The deployed source commit was not retrieved."
+  },
+  "not_run": ["full local ML suite", "model training", "large cohort downloads", "full local production build", "production auth emails", "live exploit traffic", "production analysis upload"],
+  "python_probes": {
+    "script": "docs/audits/repro-python.py",
+    "chm": {"point_count": 2, "requested_shape": [200001, 200001], "requested_bytes": 160001600004, "large_allocation_executed": false, "exit_code": 0},
+    "store": {"ttl_seconds": 60, "elapsed_fake_seconds": 120, "served_by_new_store_after_ttl": true, "real_user_files_used": false, "exit_code": 0}
+  },
+  "execution_notes": "Sandbox denied CLI config, outbound sockets, and venv runtime initially. The required read/check commands were retried through the escalation mechanism. No sandbox failure is counted as a product defect."
+}

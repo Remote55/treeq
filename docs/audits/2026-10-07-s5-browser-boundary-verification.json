@@ -1,0 +1,204 @@
+{
+  "schema_version": "treeq.s5-web-verification.v1",
+  "recorded_on_client_date": "2026-10-07",
+  "client_timezone": "Asia/Bangkok",
+  "base_git_commit": "6ae2e4816afe80071d1b60f032d1677facfacee6",
+  "branch": "fix/publish-the-tropical-cohort",
+  "working_tree_uncommitted": true,
+  "scope": "S5 Run v2 browser request/result UI implementation, unit/static checks, and limited local Chrome route-render verification; not API request/refusal/export, scientific accuracy, persistence, or production-runtime evidence.",
+  "implementation": {
+    "route": "/dashboard/run-v2",
+    "separate_from_legacy_viewer": true,
+    "request_builder": "apps/web/src/lib/run-v2-request.ts",
+    "transport": "analyzeIsolatedTree in apps/web/src/lib/api.ts",
+    "response_validator": "parseRunBundle in apps/web/src/lib/run-contract.ts",
+    "requires_explicit_declarations": [
+      "input units",
+      "XYZ axes and Z-up convention",
+      "isolated-tree confirmation",
+      "datum strategy",
+      "requested quantities"
+    ],
+    "result_surface": [
+      "execution and completeness status",
+      "quantity statuses/reasons and diagnostics",
+      "method and assumption provenance",
+      "input/request/protocol/runtime identity",
+      "validated RunBundle JSON export"
+    ],
+    "demo_handoff_route_exact_public_match": true,
+    "nested_routes_remain_protected": true,
+    "durable_report_retrieval": false,
+    "scientific_status": {
+      "dbh_and_observed_extent": "provisional",
+      "total_tree_height": "refused",
+      "biomass_density_carbon": "unsupported/null",
+      "accepted_biological_totals": false
+    }
+  },
+  "checks": [
+    {
+      "name": "source-only TypeScript check for Run v2 contract/request modules",
+      "status": "passed",
+      "command": "npx tsc --noEmit --target ES2022 --module ESNext --moduleResolution bundler --lib ES2022,DOM --skipLibCheck src/lib/run-contract.ts src/lib/run-v2-request.ts",
+      "working_directory": "apps/web"
+    },
+    {
+      "name": "focused ESLint for Run v2, API transport, navigation, middleware and related tests",
+      "status": "passed",
+      "command": "npx eslint on the listed changed Run v2/API/navigation/middleware files",
+      "working_directory": "apps/web"
+    },
+    {
+      "name": "full web TypeScript check",
+      "status": "passed",
+      "command": "npx tsc --noEmit",
+      "working_directory": "apps/web",
+      "detail": "Exit 0 when run outside the restricted async-filesystem sandbox."
+    },
+    {
+      "name": "full web Vitest suite",
+      "status": "passed",
+      "command": "npm run test -- --run --maxWorkers=1 --minWorkers=1",
+      "working_directory": "apps/web",
+      "passed": 496,
+      "test_files": 39,
+      "detail": "Exit 0 when run outside the restricted async-filesystem sandbox; includes Run v2 request/contract, API transport, middleware and demo-handoff tests."
+    },
+    {
+      "name": "full web lint",
+      "status": "passed",
+      "command": "npm run lint",
+      "working_directory": "apps/web"
+    },
+    {
+      "name": "Next.js production build",
+      "status": "passed",
+      "command": "npm run build",
+      "working_directory": "apps/web",
+      "detail": "Exit 0. Next.js emitted an advisory that optional sharp is recommended for production image optimization; no dependency was installed."
+    },
+    {
+      "name": "local Next.js development server and Chrome route render",
+      "status": "route_rendered_limited_flow",
+      "detail": "Started on 127.0.0.1 outside the restricted sandbox; Chrome rendered /dashboard/run-v2 with HTTP 200 and no sign-in redirect. With no runtime handoff or NEXT_PUBLIC_API_URL, the page displayed its no-endpoint notice and kept submit disabled. No file or analysis request was sent; refusal/export and responsive browser flows were not exercised. The local server was stopped after the check."
+    },
+    {
+      "name": "sandbox filesystem diagnosis",
+      "status": "confirmed_environment_limitation",
+      "detail": "Under the restricted sandbox, Node 24.15 and 24.19 fs.promises.realpath returned EPERM even for a normal source file, while sync realpath and file reads succeeded. Running the tests and Next dev outside the sandbox worked without dependency or lockfile changes."
+    },
+    {
+      "name": "git diff --check",
+      "status": "passed",
+      "detail": "Exit 0; Git emitted Windows LF/CRLF conversion warnings for modified files."
+    }
+  ],
+  "review": {
+    "method": "read-only S5 review and follow-up",
+    "verdict": "no new blocking access-control issue identified",
+    "finding_resolved": "The exact public /dashboard/run-v2 route supports launcher runtime handoff while nested routes and other dashboard paths remain protected.",
+    "tests_runtime_verified_by_reviewer": false
+  },
+  "runtime_and_scientific_evidence": {
+    "browser_route_rendered": true,
+    "browser_request_refusal_export_flow_verified": false,
+    "responsive_mobile_layout_verified": false,
+    "backend_request_sent": false,
+    "production_endpoint_used": false,
+    "scientific_accuracy_claim_added": false,
+    "carbon_result_claimed": false
+  },
+  "remaining_work": [
+    "Use a safe local API with Run v2/test flags and a synthetic PLY to verify browser submission, refusal rendering and exported bundle identity; do not use the production endpoint or a user's file.",
+    "Verify mobile layout and complete browser interaction flow; current Chrome check only confirms route render and disabled state when API config is absent.",
+    "Keep S5 incomplete until runtime/browser checks pass; S6 durable user-owned retrieval and capacity evidence remain separate work."
+  ],
+  "file_hashes": [
+    {
+      "path": "apps/web/src/lib/run-contract.ts",
+      "size_bytes": 16407,
+      "sha256": "3a88ca34d2d8544a00df722a35f5ff011c382ca9ecfaee8a02b121ff15cc7ed9"
+    },
+    {
+      "path": "apps/web/src/lib/run-contract.test.ts",
+      "size_bytes": 5694,
+      "sha256": "32b535cba9b444e08d0fa829c9e6c143b1e5e23e0bad952b84651f8af0d90cb6"
+    },
+    {
+      "path": "apps/web/src/lib/run-v2-request.ts",
+      "size_bytes": 4594,
+      "sha256": "c5ec280cd568dcb8208c2689d0d274b4bd621ee7b944d5704b4f6009beacb849"
+    },
+    {
+      "path": "apps/web/src/lib/run-v2-request.test.ts",
+      "size_bytes": 2247,
+      "sha256": "854b3480cf7d5d650ab1914698de72024fed5144aff5ad2ba64d2e8381418a03"
+    },
+    {
+      "path": "apps/web/src/lib/api.ts",
+      "size_bytes": 12861,
+      "sha256": "b828ad9170866470a4f1fb727fc09611c13904f475f9e66fdf4e05a03f53e034"
+    },
+    {
+      "path": "apps/web/src/lib/api.test.ts",
+      "size_bytes": 16454,
+      "sha256": "9fd5078a9df5e632a051a949f46d0bfb4ebb54fd14e40815f9e5784ff1197716"
+    },
+    {
+      "path": "apps/web/src/lib/demo-runtime.test.ts",
+      "size_bytes": 4774,
+      "sha256": "9ce3f67fd9a311ca9c8859ccf7109de3e1207726a3e845dc8434d70e90de41ff"
+    },
+    {
+      "path": "apps/web/src/components/run-v2/run-workbench.tsx",
+      "size_bytes": 28867,
+      "sha256": "e6c1503c1589f11b26ef169f5f107a2ecdf925320b02f90984a3f8f29124905a"
+    },
+    {
+      "path": "apps/web/src/app/(dashboard)/dashboard/run-v2/page.tsx",
+      "size_bytes": 134,
+      "sha256": "145650511a11ab6a38139641f723e2b8e26bb7a6117499f8f40de0898f9033ed"
+    },
+    {
+      "path": "apps/web/src/app/(dashboard)/dashboard/page.tsx",
+      "size_bytes": 6386,
+      "sha256": "bbaf88fb8bd837743bf3b6a65d9b8ca32b3c5eaabd9221bd44cd4a4fb8491bc1"
+    },
+    {
+      "path": "apps/web/src/app/(dashboard)/layout.tsx",
+      "size_bytes": 3119,
+      "sha256": "c101ca42b190761a005d762b2c81c845f991ddba4cf69faa561e7f9ebc43c076"
+    },
+    {
+      "path": "apps/web/src/middleware.ts",
+      "size_bytes": 4908,
+      "sha256": "a0656e8bd4ac7f94cfc88ebdd48040b86e6e6faeb98433e752d00b4e38bb1c94"
+    },
+    {
+      "path": "apps/web/src/middleware.test.ts",
+      "size_bytes": 4375,
+      "sha256": "54e5b0e7d40100e7ffef1aa3ec8991ce4affac205e6060dc34a97a58986c8eaf"
+    },
+    {
+      "path": "CLAUDE.md",
+      "size_bytes": 19491,
+      "sha256": "583a00ed445415eceb38d6d532bcaab50c13dfc51c6fb5b7ff03d18c8a2eeba3"
+    },
+    {
+      "path": "docs/handoffs/2026-10-07-claude-continuation.md",
+      "size_bytes": 20128,
+      "sha256": "e45b4b1835fd46e5f4df0e535df248e940957cef6a4c675bfba2df5d44ba8446"
+    },
+    {
+      "path": "docs/audits/2026-10-07-s3-implementation-report.md",
+      "size_bytes": 17444,
+      "sha256": "ddc6343bb924f85450bfadb8b474ff03a1bf007ea0403b1d0ad2363629eec29f"
+    },
+    {
+      "path": "docs/audits/2026-10-07-s4-status-and-guard.md",
+      "size_bytes": 8956,
+      "sha256": "797d36fa3df2721b5455adb8cd6b57b28002fc0a12aae45972be91d51df04afa"
+    }
+  ]
+}

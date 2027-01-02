@@ -43,13 +43,24 @@ describe('route classification', () => {
     expect(isProtectedDashboardRoute('/dashboard/viewer')).toBe(false);
   });
 
+  it('treats the isolated-tree Run v2 demo as public for launcher handoff', () => {
+    expect(isPublicDashboardRoute('/dashboard/run-v2')).toBe(true);
+    expect(isProtectedDashboardRoute('/dashboard/run-v2')).toBe(false);
+  });
+
   it('treats a trailing slash as the same route', () => {
     expect(isPublicDashboardRoute('/dashboard/viewer/')).toBe(true);
+    expect(isPublicDashboardRoute('/dashboard/run-v2/')).toBe(true);
   });
 
   it('does not extend the exemption to anything nested under the viewer', () => {
     expect(isPublicDashboardRoute('/dashboard/viewer/secret')).toBe(false);
     expect(isProtectedDashboardRoute('/dashboard/viewer/secret')).toBe(true);
+  });
+
+  it('does not extend the Run v2 exemption to nested routes', () => {
+    expect(isPublicDashboardRoute('/dashboard/run-v2/history')).toBe(false);
+    expect(isProtectedDashboardRoute('/dashboard/run-v2/history')).toBe(true);
   });
 
   it('protects the rest of the dashboard', () => {
@@ -91,7 +102,7 @@ describe('when the Supabase env is missing', () => {
     clearSupabaseEnv();
     setNodeEnv('production');
 
-    for (const route of ['/', '/login', '/dashboard/viewer']) {
+    for (const route of ['/', '/login', '/dashboard/viewer', '/dashboard/run-v2']) {
       const response = await middleware(request(route));
       expect(response.status, `${route} should render`).toBe(200);
     }

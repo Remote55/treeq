@@ -2,11 +2,17 @@
  * API client for TreeQ Carbon Platform Backend (FastAPI).
  *
  * Uses native fetch with type-safe wrappers.
- * Auth token automatically attached if present in localStorage.
+ * Session bearer is attached only to the explicitly configured trusted origin.
  */
 
 import { readRuntimeCredentials } from './demo-runtime';
 import { createClient } from './supabase';
+import { AnalysisContractError, parseAnalyzeResponseFor } from './analysis-contract';
+import { digest, digestBytes, parseRunBundle, parseRunRequest } from './run-contract';
+import type { RunBundle } from './run-contract';
+import type {
+  AnalyzeExcludedSegment, AnalyzeMetadata, AnalyzeResponse,
+} from './generated/legacy-analysis-v1';
 
 const BUILT_IN_API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000';
 
@@ -33,10 +39,40 @@ const BUILT_IN_DEMO_TOKEN = process.env.NEXT_PUBLIC_DEMO_TOKEN || null;
 
 const ENV_API_CONFIGURED =
   typeof process.env.NEXT_PUBLIC_API_URL === 'string' &&
-  process.env.NEXT_PUBLIC_API_URL.length > 0 &&
-  !process.env.NEXT_PUBLIC_API_URL.includes('localhost');
+  process.env.NEXT_PUBLIC_API_URL.trim().length > 0;
 
-type Backend = Readonly<{ url: string; demoToken: string | null }>;
+type Backend = Readonly<{
+  url: string;
+  demoToken: string | null;
+  authOrigin: string | null;
+}>;
+
+/** Runtime links and public demo credentials cannot grant session access. */
+function configuredAuthOrigin(): string | null {
+  if (!process.env.NEXT_PUBLIC_API_URL || BUILT_IN_DEMO_TOKEN) return null;
+  try {
+    const url = new URL(BUILT_IN_API_URL);
+    const hostname = url.hostname.replace(/\.$/, '');
+    if (
+      url.username ||
+      url.password ||
+      hostname === 'trycloudflare.com' ||
+      hostname.endsWith('.trycloudflare.com')
+    ) {
+      return null;
+    }
+
+    const configuredLocalDev =
+      url.protocol === 'http:' &&
+      (url.hostname === 'localhost' || url.hostname === '127.0.0.1') &&
+      url.port === '8000';
+    return url.protocol === 'https:' || configuredLocalDev ? url.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+const CONFIGURED_AUTH_ORIGIN = configuredAuthOrigin();
 
 /**
  * Where to send this request, decided per call rather than at build time.
@@ -54,13 +90,18 @@ type Backend = Readonly<{ url: string; demoToken: string | null }>;
 function resolveBackend(): Backend {
   if (typeof window !== 'undefined') {
     const runtime = readRuntimeCredentials(window.sessionStorage);
-    if (runtime) return { url: runtime.endpoint, demoToken: runtime.token };
+    if (runtime) return { url: runtime.endpoint, demoToken: runtime.token, authOrigin: null };
   }
-  return { url: BUILT_IN_API_URL, demoToken: BUILT_IN_DEMO_TOKEN };
+  return {
+    url: BUILT_IN_API_URL,
+    demoToken: BUILT_IN_DEMO_TOKEN,
+    authOrigin: CONFIGURED_AUTH_ORIGIN,
+  };
 }
 
 /**
- * True when this browser can actually reach a backend right now.
+ * Whether a backend destination was explicitly configured. This is not a
+ * health probe and does not prove the server is reachable or ready.
  *
  * A function, not a constant: a handoff can arrive after the module loads, and
  * a constant captured at import time would answer for the wrong moment. Callers
@@ -123,10 +164,16 @@ async function requestRaw(path: string, options: RequestOptions = {}): Promise<R
     });
   }
 
-  // Attach the Supabase session token for authenticated endpoints (e.g. /jobs)
+  // Determine destination trust before even reading a Supabase session. A
+  // caller-supplied header must not bypass the same boundary for demo traffic.
   const headers = new Headers(init.headers);
-  const token = await getAccessToken();
-  if (token) headers.set('Authorization', `Bearer ${token}`);
+  const mayAuthenticate = backend.authOrigin !== null && url.origin === backend.authOrigin;
+  if (mayAuthenticate) {
+    const token = await getAccessToken();
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+  } else {
+    headers.delete('Authorization');
+  }
 
   // The demo API guards its synchronous upload route with this header. It is a
   // separate secret from the Supabase session: one says who the visitor is, the
@@ -138,7 +185,14 @@ async function requestRaw(path: string, options: RequestOptions = {}): Promise<R
     headers.set('Content-Type', 'application/json');
   }
 
-  const response = await fetch(url, { ...init, headers });
+  const response = await fetch(url, {
+    ...init,
+    headers,
+    credentials: mayAuthenticate ? init.credentials : 'omit',
+    // A trusted origin's redirect cannot authorize another credential recipient.
+    // Also keeps the public demo token on the selected demo origin.
+    redirect: 'error',
+  });
 
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
@@ -199,115 +253,39 @@ export const api = {
 
 export { ApiError };
 
+/** Upload one isolated-tree PLY and verify all returned identities before use. */
+export async function analyzeIsolatedTree(
+  file: File,
+  untrustedRequest: unknown,
+  signal?: AbortSignal,
+): Promise<RunBundle> {
+  const request = parseRunRequest(untrustedRequest);
+  const [requestDigest, originalFileSha256] = await Promise.all([
+    digest(request),
+    digestBytes(await file.arrayBuffer()),
+  ]);
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('request_json', JSON.stringify(request));
+  const payload = await api.upload<unknown>('/runs/analyze', formData, { signal });
+  return parseRunBundle(payload, {
+    requestId: request.request_id,
+    requestDigest,
+    originalFileSha256,
+  });
+}
+
 // --- Point-cloud analysis (sync MVP: POST /api/v1/upload/analyze) ---
 
-export interface AnalyzeTree {
-  tree_id: number;
-  species_sci: string | null;
-  dbh_cm: number;
-  height_m: number;
-  volume_m3: number | null;
-  biomass_kg: number | null;
-  carbon_kg: number | null;
-  co2eq_kg: number | null;
-  /**
-   * Bounds from the plausible wood-density range, which the pipeline never
-   * measures, and a sentence naming what they cover. Optional: results from
-   * earlier pipeline versions have none. They are not a confidence interval —
-   * `uncertainty_basis` says so, and it is the text to show, not a rewrite.
-   */
-  co2eq_low_kg?: number | null;
-  co2eq_high_kg?: number | null;
-  uncertainty_basis?: string | null;
-  /**
-   * The same tree costed through its taper volume instead of Chave, and how far
-   * apart the two land. Both are one-parameter functions of ρ·D²·H and neither
-   * has been checked against a tropical tree, so a wide gap means the estimate
-   * is less settled than a single figure suggests.
-   */
-  co2eq_volume_route_kg?: number | null;
-  method_disagreement?: number | null;
-  /**
-   * How much of the breast-height slice the fitted circle explains. Near 1.0 is
-   * a clean stem; the pipeline refuses anything below 0.20. Between them is a
-   * tree the fit found difficult, which is worth showing rather than hiding.
-   */
-  dbh_fit_quality?: number | null;
-  /**
-   * How much of the crown the scan resolved into branch-shaped wood, 0-1. The
-   * crown is roughly 30% of a tree's volume and is estimated from an equation
-   * rather than measured, so a low value marks a result whose largest
-   * unmeasured part was also the least well seen.
-   */
-  crown_resolved_fraction?: number | null;
-  location: Record<string, number>;
-  point_count: number;
-}
-
-/** Why a detected segment produced no measurement. */
-export type ExcludedReasonCode =
-  | 'WOOD_EMPTY'
-  | 'QSM_INVALID'
-  /** The breast-height circle fit did not describe the stem, so the diameter
-   *  it produced was not a measurement. Added with the fit-quality gate. */
-  | 'QSM_LOW_FIT_QUALITY';
-
-export interface AnalyzeExcludedSegment {
-  tree_id: number;
-  stage: 'wood_leaf' | 'qsm';
-  reason_code: ExcludedReasonCode;
-}
-
-export interface AnalyzeDiagnostics {
-  excluded_segments: AnalyzeExcludedSegment[];
-}
-
-export interface AnalyzeSummary {
-  total_trees: number;
-  total_carbon_kg: number;
-  total_co2eq_kg: number;
-  /**
-   * Added in pipeline 0.4.0, so optional: results stored by 0.3.0 have no
-   * counts. Undefined means "this run did not report it" — never render it as
-   * zero, or an old result reads as though nothing was excluded.
-   */
-  detected_trees?: number | null;
-  measured_trees?: number | null;
-  /** Plot totals at the ends of the density range. See AnalyzeTree. */
-  total_co2eq_low_kg?: number | null;
-  total_co2eq_high_kg?: number | null;
-  excluded_trees?: number | null;
-}
-
-export interface AnalyzeMetadata {
-  pipeline_version: string;
-  git_commit: string;
-  git_dirty: boolean;
-  wood_leaf_backend: string;
-  input_sha256: string;
-  checkpoint_sha256: string | null;
-  algorithms: Record<string, string>;
-  evidence_status: string;
-  candidate_status: string;
-  n_input_points: number;
-  status: string;
-  input_file?: string | null;
-}
-
-export interface AnalyzeResponse {
-  metadata: AnalyzeMetadata;
-  summary: AnalyzeSummary;
-  trees: AnalyzeTree[];
-  diagnostics?: AnalyzeDiagnostics | null;
-  /**
-   * Handle for the classified point cloud these numbers were measured from.
-   *
-   * Null when the run produced none, which callers must handle rather than
-   * assume: a viewer that shows the raw upload while claiming to show the result
-   * is the defect this field exists to remove.
-   */
-  segmented_cloud_id?: string | null;
-}
+// Generated from the canonical legacy Python DTO. Runtime parsing is mandatory
+// at the analysis boundary; these types alone are not validation.
+export type {
+  AnalyzeTree, AnalyzeExcludedSegment, AnalyzeDiagnostics, AnalyzeSummary,
+  AnalyzeMetadata, AnalyzeResponse,
+} from './generated/legacy-analysis-v1';
+export type ExcludedReasonCode = AnalyzeExcludedSegment['reason_code'];
+/** What an uploaded file holds: a whole plot, or one tree on its own. */
+export type InputMode = NonNullable<AnalyzeMetadata['input_mode']>;
 
 export interface SpeciesOption {
   name_sci: string;
@@ -330,19 +308,30 @@ export function fetchSpecies(): Promise<{ species: SpeciesOption[]; note: string
 /**
  * Upload a point-cloud file to the backend, run the pipeline, get carbon results.
  *
- * `speciesSci` is optional and worth supplying. Wood density is otherwise
- * assumed, and against the 65 destructively weighed reference trees that
- * assumption accounts for roughly half the carbon error — 41% out with the
- * default density, 20% with the tree's own.
+ * `inputMode` has no default here on purpose. The API has one, for callers that
+ * predate the field, and it returns nothing for a single tree.
+ *
+ * `speciesSci` selects a catalogue density estimate. It does not measure the
+ * uploaded tree's density or imply a fixed reduction in prediction error.
  */
-export function analyzePointCloud(
+export async function analyzePointCloud(
   file: File,
+  inputMode: InputMode,
   speciesSci?: string | null,
+  signal?: AbortSignal,
 ): Promise<AnalyzeResponse> {
   const formData = new FormData();
   formData.append('file', file);
+  formData.append('input_mode', inputMode);
   if (speciesSci) formData.append('species', speciesSci);
-  return api.upload<AnalyzeResponse>('/upload/analyze', formData);
+  let payload: unknown;
+  try {
+    payload = await api.upload<unknown>('/upload/analyze', formData, { signal });
+  } catch (error) {
+    if (error instanceof SyntaxError) throw new AnalysisContractError();
+    throw error;
+  }
+  return parseAnalyzeResponseFor(inputMode, payload);
 }
 
 /**
@@ -351,9 +340,13 @@ export function analyzePointCloud(
  * Carries the wood/leaf/ground label of every point — the labels the DBH, volume
  * and carbon figures came from, not a second opinion computed for display.
  */
-export async function fetchSegmentedCloud(cloudId: string): Promise<ArrayBuffer> {
+export async function fetchSegmentedCloud(
+  cloudId: string,
+  signal?: AbortSignal,
+): Promise<ArrayBuffer> {
   const response = await requestRaw(`/upload/segmented/${encodeURIComponent(cloudId)}`, {
     method: 'GET',
+    signal,
   });
   return response.arrayBuffer();
 }

@@ -18,9 +18,10 @@ async function isSignedIn(): Promise<boolean> {
     return false;
   }
   try {
+    const supabase = await createClient();
     const {
       data: { user },
-    } = await createClient().auth.getUser();
+    } = await supabase.auth.getUser();
     return user !== null;
   } catch {
     return false;
@@ -33,8 +34,8 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   return (
     <div className="min-h-screen">
       <header className="bg-background/80 sticky top-0 z-50 border-b border-border backdrop-blur-md">
-        <nav className="container mx-auto flex h-16 items-center justify-between px-4">
-          <Link href="/" className="flex items-center gap-2">
+        <nav className="container mx-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3 sm:h-16 sm:flex-nowrap sm:py-0">
+          <Link href="/" className="flex shrink-0 items-center gap-2 whitespace-nowrap">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/logo-128.png"
@@ -49,7 +50,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
               the way home, clicked, and landed somewhere they did not expect.
               The labels now name their destinations: the front page is หน้าแรก
               and goes to /, and the account page says what it holds. */}
-          <div className="flex items-center gap-4 text-sm font-medium">
+          <div className="order-3 flex w-full flex-wrap items-center gap-x-4 gap-y-2 whitespace-nowrap text-sm font-medium sm:order-2 sm:w-auto">
             <Link href="/" className="text-muted-foreground transition-colors hover:text-foreground">
               หน้าแรก
             </Link>
@@ -60,11 +61,19 @@ export default async function DashboardLayout({ children }: { children: ReactNod
               โมเดล 3 มิติ
             </Link>
             <Link
+              href="/dashboard/run-v2"
+              className="text-muted-foreground transition-colors hover:text-foreground"
+            >
+              ทดลอง Run v2
+            </Link>
+            <Link
               href="/dashboard"
               className="text-muted-foreground transition-colors hover:text-foreground"
             >
               บัญชีของฉัน
             </Link>
+          </div>
+          <div className="order-2 shrink-0 sm:order-3">
             <SignOutButton signedIn={signedIn} />
           </div>
         </nav>

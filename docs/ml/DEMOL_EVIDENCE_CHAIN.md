@@ -1,6 +1,6 @@
 # Where the accuracy numbers come from
 
-Eighteen figures describe how well this pipeline measures a tree: DBH MAE,
+Twenty-one figures describe how well this pipeline measures a tree: DBH MAE,
 height MAE, volume MAPE and their spreads, biases and worst cases, over the 65
 destructively harvested trees of the Demol cohort. They are the project's whole
 accuracy claim. They appear in the proposal, both READMEs, `PROJECT_SPEC.md`,
@@ -90,6 +90,9 @@ data can prove the artefact matches reality.
 
 ## What changed in the figures
 
+**This section is about August 2026.** The figures moved again on 2 January 2027;
+see [the end of this document](#2-january-2027-a-new-circle-fit).
+
 Re-derived through the frozen protocol at HEAD:
 
 | field | published before | derived | |
@@ -145,28 +148,37 @@ Carbon scales with DBH squared. A 0.8 cm under-read on a 30 cm stem is 5% of
 basal area, which flows straight into the Chave estimate. That belongs in the
 uncertainty discussion, not in a footnote.
 
-## What this evidence still does not cover
+## What an upload returns
 
-**It measures a pipeline running at one tenth the product's point budget.** The
-protocol freezes `max_points` at 20,000. `field_eval.load_point_cloud` and
-`pipeline.main` both default to 200,000, the CLI flag defaults to 200,000, and
-the API never overrides it, so every real analysis runs at ten times the density
-the published figures describe.
+Everything above is the measuring stage called directly on 20,000 points a tree.
+An upload keeps up to 200,000 and goes through `process_points`, so until 2
+January 2027 the published figures described something no user ran.
+`services/ml/scripts/derive_upload_evidence.py` measures the path they do run:
 
-For DBH this is measured and immaterial — over the same 21 trees the bias is
-−0.780 cm at 20,000, −0.885 at 60,000 and −0.809 at 200,000, and
-[DBH_BIAS_AND_BARK.md](DBH_BIAS_AND_BARK.md) has the working. **For height and
-volume it is not measured.** Volume comes from a taper fit over slices, and a
-slice thinned to a tenth is a different fit from a slice that is not; there is
-no reason to assume the DBH result carries over, and no measurement here says
-it does.
+| 65 Belgian trees | trees reported | DBH MAE | worst | height MAE | volume MAPE |
+|---|---:|---:|---:|---:|---:|
+| sent as a single tree | 61 | **1.00 cm** | 2.47 cm | 0.55 m | 11.0% |
+| sent as a plot | 56 | 1.37 cm | 3.69 cm | 0.58 m | 12.0% |
 
-The 20,000 cap was a reasonable choice for its original purpose — comparing two
-wood/leaf backends, where both sides pay it equally — and it became the
-published accuracy figure by inheritance rather than by decision. Closing this
-means deriving a second artefact at the shipped budget and publishing that as
-the product's accuracy, keeping the 20,000 run as the backend comparison it was
-built for.
+The README and the landing page quote the first row. The result is
+`docs/evidence/upload_path/result.json`, held to the manifest the same way as the
+others. It needs both cohorts and takes about eight minutes:
+
+```bash
+cd services/ml && .venv/Scripts/python.exe scripts/derive_upload_evidence.py --check
+```
+
+Ten times the points makes little difference here. Over the 60 trees both ways
+report, DBH error is 0.97 cm at 20,000 and 0.99 through the upload path, height
+0.56 and 0.55 m, volume 11.0% and 11.2%. The tropical cohort moves more, 1.26 to
+1.47 cm: see [CAMEROON_EVIDENCE_CHAIN.md](CAMEROON_EVIDENCE_CHAIN.md).
+
+Choosing the wrong input mode costs more than the point count does. The same 56
+trees read 0.99 cm as single trees and 1.37 as plots, and 5 more get no diameter.
+Nothing in the product notices the wrong choice.
+
+The 20,000-point run stays as it is. It was built to compare two wood/leaf
+methods, and both sides pay the cap equally.
 
 ## Refreshing the figures
 
@@ -175,11 +187,46 @@ protocol changes these numbers. The sequence is:
 
 ```bash
 python services/ml/scripts/derive_demol_evidence.py
+python services/ml/scripts/derive_cameroon_evidence.py
+python services/ml/scripts/derive_upload_evidence.py
 ```
 
-Then repin the manifest from the artefact — the hash and all eighteen fields —
+Then repin the manifest from each artefact — the hash and every field —
 and run `python scripts/sync_truth.py --write` to carry them into the
 documents. `sync_truth.py --check` will refuse anything typed by hand.
 
 Do not edit `core_demo_manifest.json` directly. That is what produced the
 figures this document exists to explain.
+
+## 2 January 2027: a new circle fit
+
+`qsm.measure_dbh` chooses and refuses circles differently from pipeline 0.5.1 on.
+Two independent audits had shown it reporting wrong diameters at full confidence;
+[DBH_SUPPORT.md](DBH_SUPPORT.md) has the rules and why. They were chosen on
+synthetic stems and committed before this cohort was run. Everything above
+describes the earlier fit, whose artefact is `docs/evidence/demol_65/result.json`
+at commit `be17325`.
+
+| field | earlier fit | now | |
+|---|---:|---:|---|
+| trees the product reports | 62 | **61** | |
+| `dbh_gate_applied_mae_cm`, those trees | 0.847 | **0.971** | worse |
+| `dbh_gate_applied_worst_abs_cm` | | **2.56** | |
+| `dbh_mae_cm`, all 65 forced | 0.898 | **1.262** | worse |
+| `dbh_bias_cm`, all 65 forced | −0.798 | **−0.635** | |
+| `dbh_worst_abs_cm`, all 65 forced | 3.95 | **19.10** | worse |
+| `volume_mape_pct`, all 65 forced | 11.52 | **12.71** | worse |
+| height | | | unchanged |
+
+On this cohort the new fit is a little worse, and that is the price, not a
+mistake in the running of it. These are clean scans taken from all sides, where
+the old habit of taking the circle with the most points did no harm.
+
+Nearly all of the change over 65 trees is one of them. FEXC-14 is 39.8 cm by
+tape; it read 35.8 and now reads 58.9. Its slice is too ragged for any circle,
+its fit quality is 0, and the product refuses it. The protocol measures all 65
+with the gate off, so it counts here. The published headline is now the gated
+figure, with the forced one beside it, as it already was for Cameroon.
+
+The other three refused trees are LXDC-04, PSYLB-12 and PSYLB-14. They read 0.6,
+1.8 and 1.3 cm low: accurate trees, lost.

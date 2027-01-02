@@ -73,6 +73,16 @@ describe('consumeRuntimeHandoff', () => {
     expect(consumeRuntimeHandoff(browser)?.endpoint).toBe('https://green-tree.trycloudflare.com');
     expect(browser.history.replaceState).toHaveBeenCalledWith(null, '', '/dashboard/viewer');
   });
+
+  it('keeps the Run v2 page when consuming a launcher handoff there', () => {
+    const browser = makeFakeBrowser(
+      '#api=https%3A%2F%2Fgreen-tree.trycloudflare.com&token=' + 'e'.repeat(64),
+      '/dashboard/run-v2',
+    );
+
+    expect(consumeRuntimeHandoff(browser)?.endpoint).toBe('https://green-tree.trycloudflare.com');
+    expect(browser.history.replaceState).toHaveBeenCalledWith(null, '', '/dashboard/run-v2');
+  });
 });
 
 describe('readRuntimeCredentials', () => {

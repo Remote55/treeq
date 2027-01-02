@@ -13,12 +13,14 @@
 - Baseline: `tlsep` — **Implemented**.
 - PointNet++: **Experimental**, not promoted; reviewed evidence never changes the default automatically.
 - Wan 2021 held-out: Wood IoU `0.418`, Leaf IoU `0.808`, Mean IoU `0.613`, accuracy `0.831`. The held-out loader was also used for best-epoch selection.
-- Demol isolated-tree validation (65 trees): DBH MAE `0.898318 cm`; Volume MAPE `11.520556%`. This is not an eight-stage or carbon validation.
-- Cameroon destructive tropical validation (61 trees, 60 measurable): DBH MAE `1.369868 cm` over the `27` trees the shipped gate passes, `33` refused; ungated DBH MAE `11.254575 cm` over all `60` measurable trees when forced to answer. This cohort mean is not an upper bound on individual-tree error.
-- Cameroon field-geometry allometric AGB, scored against harvested mass: Chave 2014 median APE `13.999223%` against T-VER `20.850468%`. The Chave median paired APE difference (cloud geometry minus field geometry) is `5.800567` percentage points, not a causal error decomposition. These clouds arrive leaf-stripped and are single trees, so this validates neither stage 5 nor stages 1-4, and Cameroon is not Thailand.
+- What an uploaded single-tree file returns, at 200,000 points: DBH MAE `1.00102 cm` over `61` of `65` Belgian trees and DBH MAE `1.465556 cm` over `27` of `61` tropical ones; the rest get no diameter. The two lines below measure the same trees on 20,000 points.
+- Demol isolated-tree validation (65 trees): DBH MAE `0.970622 cm` over the `61` trees the shipped gate passes; ungated DBH MAE `1.261823 cm` and Volume MAPE `12.709844%` over all `65`. This is not an eight-stage or carbon validation.
+- Cameroon destructive tropical validation (61 trees, 60 measurable): DBH MAE `1.256633 cm` over the `27` trees the shipped gate passes, `33` refused; ungated DBH MAE `12.422155 cm` over all `60` measurable trees when forced to answer. This cohort mean is not an upper bound on individual-tree error.
+- Cameroon field-geometry allometric AGB, scored against harvested mass: Chave 2014 median APE `13.999223%` against T-VER `20.850468%`. The Chave median paired APE difference (cloud geometry minus field geometry) is `11.625593` percentage points, not a causal error decomposition. These clouds arrive leaf-stripped and are single trees, so this validates neither stage 5 nor stages 1-4, and Cameroon is not Thailand.
+- FOR-instance V2 forest plots: `815` of `1654` trees found in `29` plots, precision `0.661`; mean F1 over the `9` collections `0.6068`, but only `0.2857` in the one tropical collection (`24` trees). `5` trees got a diameter, and there is no field diameter to check those against.
 - Independent PointNet review: verdict `FAIL_METRICS`; candidate/baseline external macro Wood IoU `0.23728726507501768`/`0.1958779956856453`.
 - Independent downstream candidate/baseline: DBH MAE `1.1591405814498605`/`1.1339476465903928` cm; Height MAE `0.9508502244897976`/`0.5433234000000015` m; Volume MAPE `21.74924193798788`/`18.928262273343613`%; measurable trees `49`/`65`.
-- Deterministic core demo: `3` trees, `1036.09 kg C`, `3798.99 kg CO2e`; analyzed commit `8cf3058c1f61` with a clean worktree.
+- Deterministic core demo: `3` trees, `1036.29 kg C`, `3799.74 kg CO2e`; analyzed commit `d9484bf1a780` with a clean worktree.
 - Species classification: **Stub**. Carbon stock/CO2e estimates are not certified credits.
 <!-- TREEQ_TRUTH_END -->
 
@@ -106,7 +108,7 @@ Pipeline ที่รันได้ตอนนี้รับ point cloud (`.l
 
 | ชั้น | เทคโนโลยี |
 |---|---|
-| **Web** | Next.js 14 (App Router) + TypeScript + Tailwind + shadcn/ui + React Three Fiber/Three.js (3D viewer); Leaflet/GIS เป็น Planned surface |
+| **Web** | Next.js 15 (App Router) + React 19 + TypeScript + Tailwind + shadcn/ui + React Three Fiber/Three.js (3D viewer); Leaflet/GIS เป็น Planned surface |
 | ~~**Mobile**~~ | ลบทิ้งแล้วตาม ADR 0007 — ดูหัวข้อ 15 |
 | **Backend** | FastAPI (Python) + SQLAlchemy 2.0 async + asyncpg + Pydantic v2 + Alembic + PostgreSQL/PostGIS + Supabase |
 | **AI/ML** | NumPy/SciPy/scikit-image + laspy + PyTorch PointNet++ Experimental; PDAL CSF และ COLMAP/OpenMVS เป็น target ไม่ใช่ default path |
@@ -180,10 +182,10 @@ Input: `.las/.laz/.ply` point cloud → loader จำกัดจำนวนจ
 
 | # | ขั้นตอน | ไฟล์ | Algorithm / Lib | สถานะจริง |
 |---|---|---|---|---|
-| 1 | Ground Classification | `ground_classification.py` | Percentile-grid heuristic (**ไม่ใช่ CSF**) | Implemented |
+| 1 | Ground Classification | `ground_classification.py` | จุดล่างสุดต่อช่อง + ตัดช่องที่ลอยเกินความชัน (**ไม่ใช่ CSF**) | Implemented |
 | 2 | Height Normalization | `height_normalization.py` | KNN inverse-distance weighting (**ไม่ใช่ TIN**) | Implemented |
-| 3 | Canopy Height Model | `canopy_height_model.py` | Max-Z raster + morphology (**ไม่ใช่ full pit-free**) | Implemented |
-| 4 | Tree Segmentation (ITD) | `tree_segmentation.py` | Watershed (scikit-image) | ✅ |
+| 3 | Canopy Height Model | `canopy_height_model.py` | Max-Z raster + morphology (**ไม่ใช่ full pit-free**) | Implemented · ไม่ได้รันในค่าเริ่มต้นแล้ว |
+| 4 | Tree Segmentation (ITD) | `tree_segmentation.py` | หาลำต้นก่อน แล้วแบ่งเรือนยอดด้วยเส้นทางสั้นสุด ([TREE_DETECTION](ml/TREE_DETECTION.md)) | Implemented · อ่อนในป่าเขตร้อน |
 | 5 | **Wood-Leaf Segmentation** | `wood_leaf_separation.py` | `tlsep` baseline; PointNet++ Experimental | Implemented / Experimental |
 | 6 | QSM-derived geometry | `qsm.py` | RANSAC DBH + max-Z height + taper volume; branch volume=0 | Implemented with limits |
 | 7 | **Species Classification** | `species_classifier.py` | ResNet target | **Stub** — methods raise `NotImplementedError` |
@@ -237,8 +239,9 @@ CO₂eq   = Carbon × 44/12
 | **Wan 2021 same-environment + synthetic augment** | Wood **0.418** / Leaf **0.808** / Mean **0.613** / accuracy **0.831** |
 
 - Wan held-out loader ถูกใช้เลือก best epoch ด้วย และ checkpoint/tree-ID provenance ยังไม่ครบ จึงไม่ใช่ independent final test
-- **Demol geometry validation:** isolated-tree 65 ต้น, DBH MAE **0.898318 cm**, Height MAE **0.543323 m**,
-  Volume MAPE **11.520556%**; ไม่ได้ validate ขั้น 1–4, species, allometric หรือ carbon
+- ไฟล์ต้นเดี่ยวที่ผู้ใช้อัปโหลด (200,000 จุด): DBH MAE `1.00102 cm` บน 61 จาก 65 ต้นของเบลเยียม และ `1.465556 cm` บน 27 จาก 61 ต้นของแคเมอรูน ที่เหลือไม่ได้ค่า
+- **Demol geometry validation (20,000 จุดต่อต้น):** isolated-tree 65 ต้น, DBH MAE **1.261823 cm** (**0.970622 cm** บน 61 ต้นที่ระบบยอมตอบ), Height MAE **0.543323 m**,
+  Volume MAPE **12.709844%**; ไม่ได้ validate ขั้น 1–4, species, allometric หรือ carbon
 - ห้ามรวม `0.613` เป็น “Wood/Leaf IoU” ที่ทำให้เข้าใจว่า Wood IoU เท่ากัน และห้ามปัด DBH เพื่อ marketing โดยไม่วางค่าจริงไว้ใกล้กัน
 
 ---
@@ -351,7 +354,7 @@ scale ไม่เคยถูกแก้เลย (SfM คืนรูปท�
 - Backend async-job + polling + sync endpoint (production hosting ยังไม่มี)
 - Web landing ใหม่ (nature-template Tailwind) — live บน `treeqcarbon.vercel.app`
 - 3D viewer แสดง wood/leaf point cloud และ analysis provenance ได้
-- Reviewed synthetic core demo รันซ้ำได้: 3 ต้น, 1036.09 kg C, 3798.99 kg CO₂e (ไม่ใช่ accuracy benchmark)
+- Reviewed synthetic core demo รันซ้ำได้: 3 ต้น, 1036.29 kg C, 3799.74 kg CO₂e (ไม่ใช่ accuracy benchmark)
 
 **⚠️ กำลังทำ / ค้าง:**
 - Rebrand core surface แล้ว; เหลือ legacy docs/proposal/assets/GitHub repo name

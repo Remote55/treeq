@@ -1,11 +1,16 @@
-import type { AnalyzeResponse } from './api';
+import type { AnalyzeResponse, InputMode } from './api';
+import { parseAnalyzeResponseFor } from './analysis-contract';
 import type { RuntimeCredentials } from './demo-runtime';
 
 export type UploadPhase = 'uploading' | 'processing';
 
 export interface DemoApiClient {
   checkReadiness(): Promise<{ pipelineVersion: string }>;
-  analyze(file: File, onPhase: (phase: UploadPhase) => void): Promise<AnalyzeResponse>;
+  analyze(
+    file: File,
+    inputMode: InputMode,
+    onPhase: (phase: UploadPhase) => void,
+  ): Promise<AnalyzeResponse>;
 }
 
 export class DemoApiError extends Error {
@@ -104,11 +109,12 @@ export function createDemoApiClient(credentials: RuntimeCredentials): DemoApiCli
       }
     },
 
-    analyze(file, onPhase) {
+    analyze(file, inputMode, onPhase) {
       return new Promise<AnalyzeResponse>((resolve, reject) => {
         const xhr = new XMLHttpRequest();
         const formData = new FormData();
         formData.append('file', file);
+        formData.append('input_mode', inputMode);
 
         onPhase('uploading');
         xhr.upload.onload = () => onPhase('processing');
@@ -118,7 +124,7 @@ export function createDemoApiClient(credentials: RuntimeCredentials): DemoApiCli
             return;
           }
           try {
-            resolve(JSON.parse(xhr.responseText) as AnalyzeResponse);
+            resolve(parseAnalyzeResponseFor(inputMode, JSON.parse(xhr.responseText)));
           } catch {
             reject(new DemoApiError(xhr.status, 'Analysis response was invalid.'));
           }

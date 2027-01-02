@@ -1,7 +1,7 @@
 """measure_single_tree, against trees whose diameter was measured with a tape.
 
-Two claims are checked here rather than repeated: that the plot pipeline is the
-wrong tool for one tree, and that the ground datum this module uses survives a
+Two claims are checked here rather than repeated: that this is closer to the tape
+than the plot pipeline on one tree, and that the ground datum it uses survives a
 stray low return without giving up the accuracy of a plain minimum.
 """
 
@@ -11,10 +11,12 @@ import csv
 import re
 import statistics as st
 from pathlib import Path
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
 
+from pipeline import single_tree
 from pipeline.single_tree import estimate_ground_datum, measure_single_tree
 
 ROOT = Path(__file__).resolve().parent.parent / "data" / "raw" / "zenodo_belgium"
@@ -97,6 +99,82 @@ class TestGroundDatum:
             estimate_ground_datum(np.array([]))
 
 
+class TestGroundDatumAllocation:
+    @pytest.mark.parametrize(
+        "heights",
+        [[0.0, 100000.0], [-1e308, 1e308], [1e16, 1e16 + 2.0]],
+    )
+    def test_extreme_height_range_is_refused_before_edges(self, monkeypatch, heights):
+        z = np.array(heights)
+        allocation = Mock(side_effect=AssertionError("Histogram allocation reached"))
+        monkeypatch.setattr(single_tree.np, "arange", allocation)
+
+        with pytest.raises(ValueError, match=r"extent|budget|represent"):
+            estimate_ground_datum(z)
+
+        allocation.assert_not_called()
+
+    @pytest.mark.parametrize(
+        "options",
+        [
+            {"bin_m": 0.0}, {"bin_m": -0.05}, {"bin_m": np.nan},
+            {"bin_m": np.inf}, {"bin_m": 1e-308}, {"bin_m": True},
+            {"bin_m": None}, {"min_share": -0.1}, {"min_share": 1.1},
+            {"min_share": np.nan}, {"min_share": np.inf},
+            {"min_points": 0}, {"min_points": 1.5}, {"min_points": np.inf},
+        ],
+    )
+    def test_invalid_parameters_are_refused_before_edges(self, monkeypatch, options):
+        z = np.array([0.0, 1.0])
+        allocation = Mock(side_effect=AssertionError("Histogram allocation reached"))
+        monkeypatch.setattr(single_tree.np, "arange", allocation)
+
+        with pytest.raises(ValueError, match=r"bin_m|min_share|min_points|extent|budget"):
+            estimate_ground_datum(z, **options)
+
+        allocation.assert_not_called()
+
+    @pytest.mark.parametrize(
+        "heights",
+        [[0.0, np.nan], [0.0, np.inf], [0.0, -np.inf], [[0.0, 1.0]], ["a", "b"]],
+    )
+    def test_invalid_heights_are_refused_before_edges(self, monkeypatch, heights):
+        z = np.array(heights)
+        allocation = Mock(side_effect=AssertionError("Histogram allocation reached"))
+        monkeypatch.setattr(single_tree.np, "arange", allocation)
+
+        with pytest.raises(ValueError):
+            estimate_ground_datum(z)
+
+        allocation.assert_not_called()
+
+    def test_histogram_above_budget_is_refused_before_edges(self, monkeypatch):
+        z = np.array([0.0, 1.0])
+        monkeypatch.setattr(single_tree, "MAX_GROUND_BINS", 3, raising=False)
+        allocation = Mock(side_effect=AssertionError("Histogram allocation reached"))
+        monkeypatch.setattr(single_tree.np, "arange", allocation)
+
+        with pytest.raises(ValueError, match="budget"):
+            estimate_ground_datum(z, bin_m=0.25)
+
+        allocation.assert_not_called()
+
+    def test_histogram_at_budget_keeps_the_lowest_populated_bin(self, monkeypatch):
+        monkeypatch.setattr(single_tree, "MAX_GROUND_BINS", 4, raising=False)
+        z = np.array([0.0, 0.26, 0.27, 0.28, 0.29, 0.30, 1.0])
+
+        assert estimate_ground_datum(z, bin_m=0.25) == 0.26
+
+    def test_a_flat_cloud_keeps_its_minimum_without_edges(self, monkeypatch):
+        z = np.array([12.0, 12.01])
+        allocation = Mock(side_effect=AssertionError("Histogram allocation reached"))
+        monkeypatch.setattr(single_tree.np, "arange", allocation)
+
+        assert estimate_ground_datum(z) == 12.0
+
+        allocation.assert_not_called()
+
+
 @needs_data
 class TestAgainstTapeMeasurements:
     def test_every_sampled_tree_measures_within_ten_percent(self, sample_trees):
@@ -108,46 +186,24 @@ class TestAgainstTapeMeasurements:
                 f"{name}: {result.dbh_cm:.1f} cm against a taped {truth:.1f}"
             )
 
-    def test_the_plot_pipeline_cannot_measure_one_tree(self, sample_trees):
+    def test_it_is_closer_to_the_tape_than_the_plot_pipeline(self, sample_trees):
         """The reason this module exists, measured rather than asserted.
 
-        process_points classifies ground from a grid and runs a watershed to
-        find stems. Given one tree there is no plot for either step to work with.
-
-        This asserted, until MIN_DBH_FIT_QUALITY was raised to 0.80, that the
-        plot path answered with a diameter several times the truth. It no longer
-        answers: two of these clouds are invisible to the watershed, and on the
-        other two the breast-height circle explains so little of its slice
-        (quality 0.31 and 0.41) that the gate refuses it. Both of those refused
-        fits were in fact close - 2.5% and 8.3% out - which is the cost recorded
-        in qsm.MIN_DBH_FIT_QUALITY, not an argument against the gate: on the
-        population the plot path is actually for, a 16-tree plot, the same
-        threshold drops one 14 cm error and no accurate measurement at all.
-
-        Refusing is the better failure, because an exclusion is reported as an
-        exclusion. It is still a failure, and it is still why this module exists.
+        The plot path looks for ground around the tree. An isolated cloud has
+        none, so the foot of the trunk is taken for it, and breast height is
+        measured from there. Until trees were found by their stems the plot path
+        did not find these at all; now it does, and reads them less well.
         """
         from pipeline.main import process_points
 
         single_errors, plot_errors = [], []
         for _name, points, truth in sample_trees:
-            single = measure_single_tree(points)
-            if single.measured:
-                single_errors.append(abs(single.dbh_cm - truth) / truth)
-            plot = process_points(points)
-            for tree in plot.trees:
-                plot_errors.append(abs(tree.dbh_cm - truth) / truth)
+            single_errors.append(abs(measure_single_tree(points).dbh_cm - truth) / truth)
+            plot_errors += [abs(t.dbh_cm - truth) / truth for t in process_points(points).trees]
 
-        assert len(single_errors) == len(sample_trees), (
-            f"the single-tree path measured {len(single_errors)} of "
-            f"{len(sample_trees)} clouds"
-        )
-        assert st.mean(single_errors) < 0.10
-        assert len(plot_errors) < len(single_errors), (
-            f"the plot path measured {len(plot_errors)} of these single-tree "
-            f"clouds against the single-tree path's {len(single_errors)} — if it "
-            "has caught up, this module may no longer be needed"
-        )
+        assert st.mean(single_errors) < 0.05
+        assert len(plot_errors) == len(sample_trees), "the docs say the plot path finds these"
+        assert st.mean(single_errors) < st.mean(plot_errors)
 
     def test_a_ghost_return_does_not_stop_a_measurement(self, sample_trees):
         for name, points, truth in sample_trees:
@@ -157,6 +213,22 @@ class TestAgainstTapeMeasurements:
             result = measure_single_tree(haunted)
             assert result.measured, f"{name} stopped measuring: {result.excluded_reason}"
             assert abs(result.dbh_cm - truth) / truth < 0.10
+
+
+def test_an_echo_under_the_tree_does_not_move_its_height_or_its_diameter():
+    """Checked without the cohort, so it runs where the cohort is not."""
+    rng = np.random.default_rng(1)
+    z = rng.uniform(0, 12, 20_000)
+    angle = rng.uniform(0, 2 * np.pi, len(z))
+    radius = 0.15 * (1 - z / 16) + rng.normal(0, 0.003, len(z))
+    tree = np.column_stack([radius * np.cos(angle), radius * np.sin(angle), z])
+
+    clean = measure_single_tree(tree)
+    haunted = measure_single_tree(np.vstack([tree, [0.0, 0.0, -1.5]]))
+
+    assert clean.measured and clean.height_m == pytest.approx(12.0, abs=0.05)
+    assert haunted.height_m == pytest.approx(clean.height_m, abs=0.05)
+    assert haunted.dbh_cm == pytest.approx(clean.dbh_cm, abs=0.1)
 
 
 class TestRefusals:

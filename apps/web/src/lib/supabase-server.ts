@@ -18,9 +18,12 @@ type CookieSetItem = { name: string; value: string; options: CookieOptions };
 /**
  * Server client that reads/writes auth cookies via Next.js cookies() API.
  * Use in Server Components + Route Handlers.
+ *
+ * Async because cookies() is a promise from Next 15 on. Callers must await it:
+ * without that, `.auth` is read off the promise and is undefined.
  */
-export function createClient() {
-  const cookieStore = cookies();
+export async function createClient() {
+  const cookieStore = await cookies();
 
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -36,9 +39,9 @@ export function createClient() {
               cookieStore.set(name, value, options),
             );
           } catch {
-            // setAll() in Server Components is a no-op (cookies are read-only).
-            // Server Actions + Route Handlers can write — this throws there only
-            // in older Next.js versions. Safe to swallow.
+            // Cookies are read-only while a Server Component renders, and set()
+            // throws there. Safe to swallow: the middleware has already written
+            // the refreshed session. Route Handlers can write and do not throw.
           }
         },
       },

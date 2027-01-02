@@ -3,6 +3,13 @@
 > โหลดเข้า context อัตโนมัติทุกครั้งที่เปิด project นี้
 > เดิมชื่อ **CarbonScan AI** — ชื่อเก่ายังอยู่ในเอกสาร historical และใน GitHub repo slug
 
+## เริ่มตรงนี้
+
+- ผลตรวจทั้งโปรเจกต์ล่าสุด: [2 ม.ค. 2027](docs/audits/2027-01-02-full-review.md)
+- Run v2 (ต้นไม้เดี่ยว) ปิดไว้เป็นค่าเริ่มต้น สัญญาอยู่ที่ [RUN_V2.md](contracts/RUN_V2.md)
+  รูปแบบผลวิเคราะห์แก้ที่ `contracts/` แล้วสร้างใหม่ด้วย `scripts/export_*_contract.py` ห้ามแก้ไฟล์ใน `generated/` เอง
+- บันทึกส่งต่อเก่าอยู่ใน `docs/handoffs/` ใช้ดูที่มา ไม่ใช่สถานะปัจจุบัน
+
 ## Project
 
 ประเมินชีวมวล คาร์บอน และ CO₂e ของต้นไม้จาก 3D point cloud (`.ply` / `.las` / `.laz`)
@@ -18,7 +25,7 @@
 
 ## Tech Stack (เฉพาะที่ใช้จริง)
 
-- **Web:** Next.js 14 + TypeScript + Tailwind + Three.js — deploy บน Vercel
+- **Web:** Next.js 15 + React 19 + TypeScript + Tailwind 3 + Three.js — deploy บน Vercel
 - **API:** FastAPI synchronous · **ไม่มี database layer** (ถอดออกแล้ว ดู `docs/DATABASE_TEARDOWN.md`)
 - **ML:** numpy + scipy + scikit-image + laspy · **ไม่มี GPU ไม่มี torch ในเส้นทาง production**
 - **Auth/Storage:** Supabase
@@ -49,11 +56,17 @@
 |---|---:|---|
 | Demol 2021 (เบลเยียม เขตอบอุ่น) | 65 | geometry เท่านั้น |
 | Momo Takoudjou 2018 (แคเมอรูน เขตร้อน) | 61 | geometry + **allometric กับมวลที่ชั่งจริง** |
+| FOR-instance V2 (แปลงป่า 29 แปลง) | 1,654 | แยกพื้น แยกต้น แยกไม้กับใบ · **ไม่มีค่า DBH จริงให้เทียบ** |
 
-ตัวเลขที่ผู้ใช้ได้รับ: **DBH MAE 1.37 ซม.** (27 ต้นที่ผ่าน gate) · รายละเอียดใน
+ตัวเลขที่ผู้ใช้ได้รับ: **DBH MAE 1.47 ซม.** (แคเมอรูน 27 ต้นที่ผ่าน gate) และ **1.00 ซม.** (เบลเยียม 61 ต้น)
+วัดผ่าน `process_points` ที่ 200,000 จุดด้วย `derive_upload_evidence.py` · ค่า 1.26 กับ 0.97 ในเอกสารอื่นเป็น
+การทดสอบที่ 20,000 จุด ไม่ใช่สิ่งที่ผู้ใช้ได้ · รายละเอียดใน
 [`docs/ml/CAMEROON_EVIDENCE_CHAIN.md`](docs/ml/CAMEROON_EVIDENCE_CHAIN.md)
 
-**ยังไม่ validate:** ขั้น 1–4 (ยังไม่เคยทดสอบบน plot จริง) · ขั้น 5 บนต้นไม้เขตร้อน ·
+**แยกต้นในแปลง:** เจอ 815 จาก 1,654 ต้น F1 เฉลี่ย 0.61 แต่ชุดเขตร้อนได้แค่ 0.29 ·
+ชุดสอบนี้เปิดดูแล้ว **ห้ามใช้ปรับหรือเลือกวิธีอีก** ([เกณฑ์](docs/ml/PLOT_EVALUATION_PROTOCOL.md))
+
+**ยังไม่ validate:** DBH ในแปลงจริง · ขั้น 5 แทบไม่ชนะการเดาว่าเป็นไม้ทั้งหมด ·
 ขั้น 7 species classifier ยังเป็น Stub · และยังไม่เคยทดสอบกับต้นไม้ในไทย
 
 ## รันเทสต์ในเครื่อง

@@ -186,23 +186,19 @@ def _real_stem(name: str) -> np.ndarray:
 
 
 class TestTheFailureThisGateExistsFor:
-    """LXDC4 is the one tree in the cohort where the circle fit collapses.
+    """LXDC4 is the one tree in the cohort where the circle fit collapsed.
 
-    Its taped DBH is 23.6 cm. Most seeds recover about 23 cm; seed 2 returns
-    116.4 cm — the fit latched onto something that is not the stem. This is not
-    hypothetical and it is not new: the same seed produced the same failure
-    before any of these changes. What is new is that the pipeline now refuses
-    the number instead of averaging it into a cohort whose MAE is about 1 cm.
+    Its taped DBH is 23.6 cm. Most seeds recovered about 23 cm; seed 2 returned
+    116.4 cm, because the fit kept whichever circle held the most points and a
+    messy slice has one of nearly every size. Choosing the circle that lies
+    closest to the points ended that, and the slice is still too messy to trust.
     """
 
     @pytest.mark.skipif(not (CLOUDS / "LXDC4.txt").exists(), reason="cohort clouds absent")
-    def test_the_bad_fit_is_wrong_and_admits_it(self):
+    def test_no_seed_blows_up_any_more(self):
         pts = _real_stem("LXDC4.txt")
-        dbh, quality = qsm.measure_dbh(pts, seed=2)
-        assert dbh > 100, f"expected the known blow-up, got {dbh:.1f} cm"
-        assert quality < qsm.MIN_DBH_FIT_QUALITY, (
-            f"the gate misses its own motivating case: quality {quality:.3f}"
-        )
+        readings = [qsm.measure_dbh(pts, seed=seed)[0] for seed in range(8)]
+        assert max(readings) - min(readings) < 1.0, readings
 
     @pytest.mark.skipif(not (CLOUDS / "LXDC4.txt").exists(), reason="cohort clouds absent")
     def test_this_tree_is_now_refused_on_every_seed_and_that_is_the_price(self):
@@ -244,6 +240,39 @@ class TestTheFailureThisGateExistsFor:
             dbh, quality = qsm.measure_dbh(pts, seed=seed)
             assert quality > 0.9, f"seed {seed} quality {quality:.3f}"
             assert 22 < dbh < 24
+
+
+class TestTheTopOfTheTree:
+    """Height was the single highest point, whatever it was."""
+
+    @staticmethod
+    def _tree(n: int, height: float = 12.9) -> np.ndarray:
+        rng = np.random.default_rng(n)
+        z = np.append(rng.uniform(0, height, n - 1), height)
+        return np.column_stack([rng.normal(0, 0.3, (n, 2)), z])
+
+    @pytest.mark.parametrize("strays", [[40.0], [40.0, 40.1], [18.0, 40.0]])
+    def test_a_stray_return_overhead_is_not_the_top(self, strays):
+        points = np.vstack([self._tree(2000), [[0.1, 0.0, z] for z in strays]])
+        assert qsm.measure_height(points) == pytest.approx(12.9)
+
+    def test_three_returns_together_are_taken_as_the_tree(self):
+        points = np.vstack([self._tree(2000), [[0, 0, 16.0], [0, 0, 16.2], [0, 0, 16.4]]])
+        assert qsm.measure_height(points) == pytest.approx(16.4)
+
+    def test_a_lone_shoot_just_above_the_crown_is_the_tree(self):
+        points = np.vstack([self._tree(2000), [[0.1, 0.0, 14.4]]])
+        assert qsm.measure_height(points) == pytest.approx(14.4)
+
+    def test_a_sparse_tree_keeps_its_tip(self):
+        """Ten returns up a tree leave gaps everywhere; the last is no odder."""
+        z = [0.0, 2.9, 5.0, 7.5, 9.0, 12.0, 13.0, 15.0, 17.0, 19.5]
+        assert qsm.measure_height(np.column_stack([np.zeros((10, 2)), z])) == 19.5
+
+    @pytest.mark.parametrize("z", [[], [4.0], [1.0, 9.0]])
+    def test_too_few_points_to_judge_are_taken_as_they_are(self, z):
+        points = np.column_stack([np.zeros((len(z), 2)), z])
+        assert qsm.measure_height(points) == max(z, default=0.0)
 
 
 class TestFitQualityGate:

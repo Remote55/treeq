@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 
+import type { InputMode } from '../../lib/api';
 import { createDemoApiClient, DemoApiError } from '../../lib/demo-api';
 import { demoModeReducer, type DemoModeState } from '../../lib/demo-mode';
 import { consumeRuntimeHandoff } from '../../lib/demo-runtime';
@@ -9,7 +10,9 @@ import { uploadReducer, type UploadState } from '../../lib/demo-upload';
 import { loadFrozenDemo, type FrozenDemoBundle } from '../../lib/frozen-demo';
 import { toResultViewModel, type ResultViewModel } from '../../lib/result-view-model';
 import { Button } from '../ui/button';
+import { NoTreesInPlotNote } from '../upload/input-mode';
 import { JudgeDemoHeader } from './judge-demo-header';
+import { LegacyAssessmentNotice } from './legacy-assessment-notice';
 import { ModeBadge } from './mode-badge';
 import { ProvenancePanel } from './provenance-panel';
 import { TreeResultTable } from './tree-result-table';
@@ -42,6 +45,9 @@ export async function resolveFrozenDemoLoad(
  */
 export function uploadErrorMessageTh(error: unknown): string {
   const status = error instanceof DemoApiError ? error.status : 0;
+  if (status >= 200 && status < 300) {
+    return 'ข้อมูลผลวิเคราะห์ไม่ผ่านการตรวจสอบ จึงไม่แสดงผลลัพธ์ — โปรดลองอีกครั้งหรือแจ้งผู้ดูแลระบบ';
+  }
   if (status === 413) return 'ไฟล์ใหญ่หรือมีจุดมากเกินกว่าที่เซิร์ฟเวอร์เดโมรับได้';
   if (status === 400) return 'เซิร์ฟเวอร์ปฏิเสธไฟล์นี้ — ตรวจว่าเป็น .ply ที่ header ถูกต้อง';
   if (status === 401) return 'โทเคนของรอบสาธิตหมดอายุแล้ว ต้องเปิดลิงก์จาก launcher ใหม่';
@@ -108,9 +114,14 @@ export function DemoShellController() {
     dispatchUpload({ type: 'SELECT', name: file.name, sizeBytes: file.size });
   }, []);
 
+  const handleChooseMode = useCallback((inputMode: InputMode) => {
+    dispatchUpload({ type: 'CHOOSE_MODE', inputMode });
+  }, []);
+
+  const inputMode = upload.kind === 'ready' ? upload.inputMode : null;
   const handleStart = useCallback(() => {
     const file = pickedFile.current;
-    if (!file) return;
+    if (!file || !inputMode) return;
     if (mode.kind !== 'production-live' && mode.kind !== 'local-live') return;
 
     runId.current += 1;
@@ -119,7 +130,7 @@ export function DemoShellController() {
 
     dispatchUpload({ type: 'START' });
     createDemoApiClient(mode.credentials)
-      .analyze(file, (phase) => {
+      .analyze(file, inputMode, (phase) => {
         if (isCurrent()) dispatchUpload({ type: 'PHASE', phase });
       })
       .then((result) => {
@@ -128,7 +139,7 @@ export function DemoShellController() {
       .catch((error: unknown) => {
         if (isCurrent()) dispatchUpload({ type: 'FAILED', messageTh: uploadErrorMessageTh(error) });
       });
-  }, [mode]);
+  }, [mode, inputMode]);
 
   const handleReset = useCallback(() => {
     runId.current += 1;
@@ -143,6 +154,7 @@ export function DemoShellController() {
       upload={upload}
       onUseFrozen={() => dispatch({ type: 'USE_FROZEN' })}
       onSelectFile={handleSelect}
+      onChooseMode={handleChooseMode}
       onStartAnalysis={handleStart}
       onResetUpload={handleReset}
     />
@@ -155,6 +167,7 @@ export function DemoShell({
   upload = { kind: 'idle' },
   onUseFrozen,
   onSelectFile = () => undefined,
+  onChooseMode = () => undefined,
   onStartAnalysis = () => undefined,
   onResetUpload = () => undefined,
 }: {
@@ -163,6 +176,7 @@ export function DemoShell({
   upload?: UploadState;
   onUseFrozen: () => void;
   onSelectFile?: (file: File) => void;
+  onChooseMode?: (mode: InputMode) => void;
   onStartAnalysis?: () => void;
   onResetUpload?: () => void;
 }) {
@@ -202,6 +216,7 @@ export function DemoShell({
               <UploadPanel
                 state={upload}
                 onSelect={onSelectFile}
+                onChooseMode={onChooseMode}
                 onStart={onStartAnalysis}
                 onReset={onResetUpload}
               />
@@ -220,6 +235,11 @@ export function DemoShell({
                   pipeline {mode.pipelineVersion}
                 </p>
               </div>
+              {upload.inputMode === 'plot' && upload.result.summary.total_trees === 0 && (
+                <div className="mt-6">
+                  <NoTreesInPlotNote />
+                </div>
+              )}
               <ResultSummary view={toResultViewModel(upload.result)} />
 
               {/* A live run has no manifest to check, so it gets no provenance
@@ -455,17 +475,20 @@ function ReliabilityPanel({
 function ResultSummary({ view }: { view: ResultViewModel }) {
   return (
     <>
-      <div className="mt-8 grid gap-3 sm:grid-cols-3">
+      <div className="mt-8">
+        <LegacyAssessmentNotice assessment={view.assessment} />
+      </div>
+      <div className="mt-3 grid gap-3 sm:grid-cols-3">
         <EvidenceMetric
           label={view.countsLabel.measured}
           value={number.format(view.counts.measured)}
         />
         <EvidenceMetric
-          label="Carbon stock estimate"
+          label="คาร์บอนที่รายงานไว้ (ชั่วคราว)"
           value={`${number.format(view.totalCarbonKg)} kg C`}
         />
         <EvidenceMetric
-          label="CO₂e estimate"
+          label="CO₂e ที่รายงานไว้ (ชั่วคราว)"
           value={`${number.format(view.totalCo2eqKg)} kg CO₂e`}
         />
       </div>
@@ -487,7 +510,7 @@ function ResultSummary({ view }: { view: ResultViewModel }) {
             </div>
             <div className="flex gap-2">
               <dt className="font-medium text-forest-ink">{view.countsLabel.measured}</dt>
-              <dd>ต้นที่วัดขนาดและความสูงสำเร็จ</dd>
+              <dd>ต้นที่มีแถวผลในรายงานเดิม ไม่ได้ยืนยันว่าทุกค่าผ่านเกณฑ์รายงาน</dd>
             </div>
             <div className="flex gap-2">
               <dt className="font-medium text-forest-ink">{view.countsLabel.excluded}</dt>

@@ -38,6 +38,28 @@ test.describe('Content-Security-Policy', () => {
     expect(csp).toContain("base-uri 'self'");
     expect(csp).toContain("frame-ancestors 'self'");
     expect(csp).toContain('connect-src');
+    expect(csp, 'every image is bundled, so none needs a host').toContain(
+      "img-src 'self' data: blob:;",
+    );
+  });
+
+  test('the image optimiser fetches nothing from another host', async ({ request }) => {
+    /**
+     * Any Supabase project was on its allowlist, and anyone can open one. The
+     * refusal is made from the config, before a connection, so this does not
+     * depend on the network: an allowed host answers with whatever it returned.
+     */
+    for (const url of [
+      'https://someone-else.supabase.co/storage/v1/object/public/a/b.png',
+      'https://images.unsplash.com/photo-1',
+    ]) {
+      const response = await request.get(`/_next/image?url=${encodeURIComponent(url)}&w=640&q=75`);
+      expect(response.status(), url).toBe(400);
+      expect(await response.text()).toContain('"url" parameter is not allowed');
+    }
+
+    const bundled = await request.get('/_next/image?url=%2Flogo-128.png&w=64&q=75');
+    expect(bundled.status(), 'bundled images must still be served').toBe(200);
   });
 
   for (const path of PAGES) {

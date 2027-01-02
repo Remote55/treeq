@@ -6,7 +6,7 @@
  * branch is reachable from a test, instead of living in conditionals scattered
  * across an effect where only the happy path ever runs.
  *
- * Three rules the UI must not break, all encoded here rather than in the view:
+ * Four rules the UI must not break, all encoded here rather than in the view:
  *
  *  1. The limits are the server's, and the server's demo limits are narrower
  *     than the platform's. `validate_upload` accepts six formats in general but
@@ -19,7 +19,11 @@
  *  3. A late reply cannot repaint a screen that moved on. After a reset the
  *     previous request may still resolve; its result is dropped instead of
  *     appearing under whatever the judge is looking at now.
+ *  4. Nothing is sent until someone says whether the file is one tree or a whole
+ *     plot. Either mistake looks like a working run and gives worse numbers, so
+ *     there is no default and the next file is asked about again.
  */
+import type { InputMode } from './api';
 import type { ResultForView } from './result-view-model';
 
 /** Mirrors `TREEQ_DEMO_MAX_UPLOAD_SIZE_MB` in the API's demo settings. */
@@ -46,14 +50,15 @@ export type UploadPhase = 'uploading' | 'processing';
 export type UploadState =
   | { kind: 'idle' }
   | { kind: 'rejected'; reasonTh: string }
-  | { kind: 'ready'; file: SelectedFile }
-  | { kind: 'uploading'; file: SelectedFile }
-  | { kind: 'processing'; file: SelectedFile }
-  | { kind: 'complete'; file: SelectedFile; result: ResultForView }
-  | { kind: 'failed'; file: SelectedFile; messageTh: string };
+  | { kind: 'ready'; file: SelectedFile; inputMode: InputMode | null }
+  | { kind: 'uploading'; file: SelectedFile; inputMode: InputMode }
+  | { kind: 'processing'; file: SelectedFile; inputMode: InputMode }
+  | { kind: 'complete'; file: SelectedFile; inputMode: InputMode; result: ResultForView }
+  | { kind: 'failed'; file: SelectedFile; inputMode: InputMode; messageTh: string };
 
 export type UploadEvent =
   | { type: 'SELECT'; name: string; sizeBytes: number }
+  | { type: 'CHOOSE_MODE'; inputMode: InputMode }
   | { type: 'START' }
   | { type: 'PHASE'; phase: UploadPhase }
   | { type: 'SUCCEEDED'; result: ResultForView }
@@ -111,28 +116,42 @@ export function uploadReducer(state: UploadState, event: UploadEvent): UploadSta
       if (inFlight(state)) return state;
       const check = checkSelection(event.name, event.sizeBytes);
       return check.kind === 'accepted'
-        ? { kind: 'ready', file: check.file }
+        ? { kind: 'ready', file: check.file, inputMode: null }
         : { kind: 'rejected', reasonTh: check.reasonTh };
     }
 
+    case 'CHOOSE_MODE':
+      // Rule 2 again. After a run has settled, a new answer is a new question
+      // about the same file, so the old result goes and the file stays.
+      if (inFlight(state) || !('file' in state)) return state;
+      return { kind: 'ready', file: state.file, inputMode: event.inputMode };
+
     case 'START':
-      if (state.kind !== 'ready') return state;
-      return { kind: 'uploading', file: state.file };
+      if (state.kind !== 'ready' || state.inputMode === null) return state;
+      return { kind: 'uploading', file: state.file, inputMode: state.inputMode };
 
     case 'PHASE':
       if (!inFlight(state)) return state;
-      return event.phase === 'processing'
-        ? { kind: 'processing', file: state.file }
-        : { kind: 'uploading', file: state.file };
+      return { kind: event.phase, file: state.file, inputMode: state.inputMode };
 
     case 'SUCCEEDED':
       // Rule 3: only a request this screen is still waiting for may paint.
       if (!inFlight(state)) return state;
-      return { kind: 'complete', file: state.file, result: event.result };
+      return {
+        kind: 'complete',
+        file: state.file,
+        inputMode: state.inputMode,
+        result: event.result,
+      };
 
     case 'FAILED':
       if (!inFlight(state)) return state;
-      return { kind: 'failed', file: state.file, messageTh: event.messageTh };
+      return {
+        kind: 'failed',
+        file: state.file,
+        inputMode: state.inputMode,
+        messageTh: event.messageTh,
+      };
 
     default:
       return state;

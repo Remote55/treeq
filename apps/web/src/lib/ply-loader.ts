@@ -11,6 +11,7 @@
  */
 
 import { type PointCloud } from "./demo-pointcloud";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_POINTS } from "./upload-limits";
 
 interface PlyProperty {
   name: string;
@@ -26,6 +27,8 @@ const TYPE_SIZE: Record<string, number> = {
 };
 
 const asciiDecoder = new TextDecoder("latin1");
+// Scalar vertex headers are small; bound scanning/metadata independently of body size.
+const MAX_HEADER_BYTES = 64 * 1024;
 
 /** Tiny seedable PRNG (mulberry32) — keeps decimation deterministic. */
 function mulberry32(seed: number): () => number {
@@ -39,17 +42,6 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-/** Byte index just past the first occurrence of `needle` (ascii) in `bytes`. */
-function indexAfter(bytes: Uint8Array, needle: string): number {
-  outer: for (let i = 0; i <= bytes.length - needle.length; i++) {
-    for (let j = 0; j < needle.length; j++) {
-      if (bytes[i + j] !== needle.charCodeAt(j)) continue outer;
-    }
-    return i + needle.length;
-  }
-  return -1;
-}
-
 interface ParsedHeader {
   format: "ascii" | "binary_little_endian";
   count: number;
@@ -58,45 +50,104 @@ interface ParsedHeader {
 }
 
 function parseHeader(bytes: Uint8Array): ParsedHeader {
-  const end = indexAfter(bytes, "end_header");
-  if (end < 0) throw new Error("Invalid PLY: missing end_header");
-  // Skip to the byte after the newline that terminates the end_header line.
-  let bodyStart = end;
-  while (bodyStart < bytes.length && bytes[bodyStart] !== 0x0a) bodyStart++;
-  bodyStart++;
-
-  const headerText = asciiDecoder.decode(bytes.subarray(0, end));
-  const lines = headerText.split(/\r?\n/).map((l) => l.trim());
+  const lines: string[] = [];
+  let lineStart = 0;
+  let bodyStart = -1;
+  for (let i = 0; i < Math.min(bytes.length, MAX_HEADER_BYTES); i++) {
+    if (bytes[i] !== 0x0a) continue;
+    const line = asciiDecoder.decode(bytes.subarray(lineStart, i)).trim();
+    lineStart = i + 1;
+    if (line === "end_header") {
+      bodyStart = i + 1;
+      break;
+    }
+    lines.push(line);
+  }
+  if (bodyStart < 0) {
+    if (bytes.length >= MAX_HEADER_BYTES) {
+      throw new Error(`Invalid PLY: header exceeds ${MAX_HEADER_BYTES} byte limit or is unterminated`);
+    }
+    throw new Error("Invalid PLY: missing newline-terminated end_header");
+  }
+  if (lines.shift() !== "ply") throw new Error("Invalid PLY: missing ply magic");
 
   let format: ParsedHeader["format"] | null = null;
-  let count = 0;
+  let count: number | null = null;
   const properties: PlyProperty[] = [];
-  let inVertexElement = false;
+  const propertyNames = new Set<string>();
+  let element: string | null = null;
 
   for (const line of lines) {
-    if (line.startsWith("format ")) {
-      const f = line.split(/\s+/)[1];
+    const parts = line.split(/\s+/);
+    const directive = parts[0];
+    if (!line || directive === "comment" || directive === "obj_info") continue;
+    if (directive === "format") {
+      if (format || element || parts.length !== 3 || parts[2] !== "1.0") {
+        throw new Error("Invalid PLY: expected one format line with version 1.0 before elements");
+      }
+      const f = parts[1];
       if (f === "ascii") format = "ascii";
       else if (f === "binary_little_endian") format = "binary_little_endian";
       else throw new Error(`Unsupported PLY format: ${f}`);
-    } else if (line.startsWith("element ")) {
-      const [, name, n] = line.split(/\s+/);
-      inVertexElement = name === "vertex";
-      if (inVertexElement) count = parseInt(n, 10);
-    } else if (line.startsWith("property ") && inVertexElement) {
-      const parts = line.split(/\s+/);
-      // "property <type> <name>" (list properties are unsupported / not emitted by us)
+    } else if (directive === "element") {
+      const [, name, token] = parts;
+      const n = Number(token);
+      if (!format) throw new Error("Invalid PLY: missing format before element");
+      if (parts.length !== 3 || !/^\d+$/.test(token) || !Number.isSafeInteger(n)) {
+        throw new Error(`Invalid PLY: ${name ?? "element"} count must be a non-negative safe integer`);
+      }
+      element = name;
+      if (name === "vertex") {
+        if (count !== null) throw new Error("Invalid PLY: duplicate vertex element");
+        if (n > MAX_UPLOAD_POINTS) {
+          throw new Error(`Invalid PLY: vertex count exceeds ${MAX_UPLOAD_POINTS} point limit`);
+        }
+        count = n;
+      } else if (count === null && n > 0) {
+        throw new Error("Unsupported PLY: nonempty element before vertex");
+      }
+    } else if (directive === "property") {
+      if (!element) throw new Error("Invalid PLY: property without an element");
+      if (element !== "vertex") continue;
       if (parts[1] === "list") throw new Error("PLY list properties are unsupported");
       const type = parts[1];
       const name = parts[2];
+      if (parts.length !== 3 || propertyNames.has(name)) {
+        throw new Error("Invalid PLY: malformed or duplicate vertex property");
+      }
+      if (!Object.prototype.hasOwnProperty.call(TYPE_SIZE, type)) {
+        throw new Error(`Unsupported PLY property type: ${type}`);
+      }
       const size = TYPE_SIZE[type];
-      if (!size) throw new Error(`Unsupported PLY property type: ${type}`);
+      propertyNames.add(name);
       properties.push({ name, type, size });
+    } else {
+      throw new Error(`Invalid PLY: unknown header directive ${directive}`);
     }
   }
 
   if (!format) throw new Error("Invalid PLY: missing format line");
+  if (count === null) throw new Error("Invalid PLY: missing vertex element");
   return { format, count, properties, bodyStart };
+}
+
+/** Visit physical vertex rows without splitting the entire (up to 100 MB) body. */
+function* asciiRows(bytes: Uint8Array, bodyStart: number, count: number): Generator<[number, number]> {
+  let start = bodyStart;
+  let nonempty = false;
+  let rows = 0;
+  for (let i = bodyStart; i <= bytes.length && rows < count; i++) {
+    if (i === bytes.length || bytes[i] === 0x0a) {
+      if (nonempty) {
+        yield [start, i];
+        rows++;
+      }
+      start = i + 1;
+      nonempty = false;
+    } else if (bytes[i] !== 0x20 && bytes[i] !== 0x09 && bytes[i] !== 0x0d) {
+      nonempty = true;
+    }
+  }
 }
 
 function readNumber(view: DataView, offset: number, type: string): number {
@@ -130,8 +181,20 @@ function readNumber(view: DataView, offset: number, type: string): number {
   }
 }
 
+function readClass(value: number): number {
+  // Bitwise coercion would turn NaN into wood (0) or wrap 256 back to wood.
+  // Keep valid byte labels intact and refuse malformed semantic data.
+  if (!Number.isInteger(value) || value < 0 || value > 255) {
+    throw new Error("Invalid PLY: class must be an integer from 0 to 255");
+  }
+  return value;
+}
+
 /** Parse a PLY (ascii or binary_little_endian) into {positions, classes}. */
 export function parsePly(buffer: ArrayBuffer): PointCloud {
+  if (buffer.byteLength > MAX_UPLOAD_BYTES) {
+    throw new Error(`Invalid PLY: byte length exceeds ${MAX_UPLOAD_BYTES} byte limit`);
+  }
   const bytes = new Uint8Array(buffer);
   const { format, count, properties, bodyStart } = parseHeader(bytes);
 
@@ -145,38 +208,37 @@ export function parsePly(buffer: ArrayBuffer): PointCloud {
   // an invented class is a claim the pipeline never made.
   const labelled = ic >= 0;
 
-  // `count` is a number in a file somebody uploaded. It is a claim about the
-  // body, not a measurement of it, and the two used to be assumed equal: the
-  // arrays were allocated from the header and never trimmed. A header reading
-  // `element vertex 1000000` over ten rows of data produced a million-point
-  // cloud — 999,990 of them zeroes stacked at the origin, rendered, and counted
-  // everywhere the length was read. Allocate from the header, fill from the
-  // body, then keep only what the body actually contained.
-  const positions = new Float32Array(count * 3);
-  const classes = new Uint8Array(count);
+  const stride = properties.reduce((s, p) => s + p.size, 0);
+  // The header is only a claim: allocate for rows/complete records the body
+  // supports, bounded by the upload point cap (26 MB final output maximum;
+  // trimming and decoding can require additional temporary memory).
+  let capacity = 0;
+  if (format === "ascii") {
+    for (const _row of asciiRows(bytes, bodyStart, count)) capacity++;
+  } else {
+    capacity = Math.min(count, Math.floor((bytes.length - bodyStart) / stride));
+  }
+  const positions = new Float32Array(capacity * 3);
+  const classes = new Uint8Array(capacity);
   let written = 0;
 
   if (format === "ascii") {
-    const text = asciiDecoder.decode(bytes.subarray(bodyStart));
-    const rows = text.split(/\r?\n/);
-    for (let r = 0; written < count && r < rows.length; r++) {
-      const row = rows[r].trim();
-      if (!row) continue;
-      const tok = row.split(/\s+/);
-      if (tok.length <= Math.max(ix, iy, iz, labelled ? ic : 0)) continue;
-      const x = parseFloat(tok[ix]);
-      const y = parseFloat(tok[iy]);
-      const z = parseFloat(tok[iz]);
-      // A row that does not parse is not a point at the origin.
+    for (const [start, end] of asciiRows(bytes, bodyStart, count)) {
+      const row = asciiDecoder.decode(bytes.subarray(start, end)).trim();
+      const tok = row.split(/\s+/, properties.length + 1);
+      if (tok.length !== properties.length) continue;
+      const x = Math.fround(Number(tok[ix]));
+      const y = Math.fround(Number(tok[iy]));
+      const z = Math.fround(Number(tok[iz]));
+      // Check the actual Float32 representation, including finite double overflow.
       if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
       positions[written * 3] = x;
       positions[written * 3 + 1] = y;
       positions[written * 3 + 2] = z;
-      if (labelled) classes[written] = parseInt(tok[ic], 10) & 0xff;
+      if (labelled) classes[written] = readClass(Number(tok[ic]));
       written++;
     }
   } else {
-    const stride = properties.reduce((s, p) => s + p.size, 0);
     const offsets: number[] = [];
     let acc = 0;
     for (const p of properties) {
@@ -186,24 +248,26 @@ export function parsePly(buffer: ArrayBuffer): PointCloud {
     // Reading past the body throws a RangeError on a DataView, so a truncated
     // or over-declared file used to take the whole viewer down rather than
     // showing the points it does have.
-    const available = stride > 0 ? Math.floor((buffer.byteLength - bodyStart) / stride) : 0;
-    const readable = Math.min(count, Math.max(0, available));
     const view = new DataView(buffer, bodyStart);
-    for (let i = 0; i < readable; i++) {
+    for (let i = 0; i < capacity; i++) {
       const base = i * stride;
-      positions[i * 3] = readNumber(view, base + offsets[ix], properties[ix].type);
-      positions[i * 3 + 1] = readNumber(view, base + offsets[iy], properties[iy].type);
-      positions[i * 3 + 2] = readNumber(view, base + offsets[iz], properties[iz].type);
+      const x = Math.fround(readNumber(view, base + offsets[ix], properties[ix].type));
+      const y = Math.fround(readNumber(view, base + offsets[iy], properties[iy].type));
+      const z = Math.fround(readNumber(view, base + offsets[iz], properties[iz].type));
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
+      positions[written * 3] = x;
+      positions[written * 3 + 1] = y;
+      positions[written * 3 + 2] = z;
       if (labelled) {
-        classes[i] = readNumber(view, base + offsets[ic], properties[ic].type) & 0xff;
+        classes[written] = readClass(readNumber(view, base + offsets[ic], properties[ic].type));
       }
+      written++;
     }
-    written = readable;
   }
 
   return {
-    positions: written === count ? positions : positions.slice(0, written * 3),
-    classes: written === count ? classes : classes.slice(0, written),
+    positions: written === capacity ? positions : positions.slice(0, written * 3),
+    classes: written === capacity ? classes : classes.slice(0, written),
     labelled,
     declaredCount: count,
   };
