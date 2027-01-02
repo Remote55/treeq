@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
 import { expect, test, type Page } from '@playwright/test';
 
 /**
@@ -9,6 +12,16 @@ import { expect, test, type Page } from '@playwright/test';
  * survive their hash check when fetched over HTTP, or that a landmark is where a
  * keyboard user lands. That is the whole reason this file is worth its runtime.
  */
+
+/**
+ * The published result. The counts were typed in here as 5, 3 and 2, and stayed
+ * that way after the demo was sealed again with three trees.
+ */
+const published: {
+  summary: { detected_trees: number; measured_trees: number; excluded_trees: number };
+} = JSON.parse(readFileSync(path.resolve(__dirname, '../public/demo/result.json'), 'utf8'));
+const { detected_trees: detected, measured_trees: measured, excluded_trees: excluded } =
+  published.summary;
 
 const ROUTES = ['/', '/demo', '/login', '/signup', '/dashboard/viewer'] as const;
 
@@ -69,9 +82,9 @@ test.describe('frozen evidence route', () => {
   test('passes artifact verification and shows the reconciled counts', async ({ page }) => {
     await expect(page.getByText('loading failed')).toHaveCount(0);
 
-    await expect(page.getByText('ต้นไม้ที่ตรวจพบ 5')).toBeVisible();
-    await expect(page.getByText('ต้นไม้ที่คำนวณสำเร็จ 3')).toBeVisible();
-    await expect(page.getByText('ไม่รวมผล 2')).toBeVisible();
+    await expect(page.getByText(`ต้นไม้ที่ตรวจพบ ${detected}`)).toBeVisible();
+    await expect(page.getByText(`ต้นไม้ที่คำนวณสำเร็จ ${measured}`)).toBeVisible();
+    await expect(page.getByText(`ไม่รวมผล ${excluded}`)).toBeVisible();
   });
 
   test('labels the measured count as calculated rather than as a tree total', async ({ page }) => {
@@ -100,16 +113,18 @@ test.describe('frozen evidence route', () => {
 
   // Scoped to the table body, so a label elsewhere on the page that happens to
   // use the same word is not counted as a tree.
-  test('explains every excluded tree instead of leaving a gap in the ids', async ({ page }) => {
+  test('lists every detected tree, leaving no gap in the ids', async ({ page }) => {
     const body = page.locator('table tbody');
-    await expect(body.locator('tr')).toHaveCount(5);
-    await expect(body.getByText('EXCLUDED')).toHaveCount(2);
-    await expect(body.getByText('REPORTED')).toHaveCount(3);
+    await expect(body.locator('tr')).toHaveCount(detected);
+    await expect(body.getByText('EXCLUDED')).toHaveCount(excluded);
+    await expect(body.getByText('REPORTED')).toHaveCount(measured);
 
-    // Ids run 1..5 with nothing missing, which is the point of listing the
-    // excluded rows inline in the first place.
+    // Excluded rows are listed inline so that no id goes missing. The sealed
+    // demo excludes none today; live-upload.spec.ts shows one that does.
     const ids = await body.locator('th[scope="row"]').allInnerTexts();
-    expect(ids.map((value) => value.trim())).toEqual(['1', '2', '3', '4', '5']);
+    expect(ids.map((value) => value.trim())).toEqual(
+      Array.from({ length: detected }, (_, index) => String(index + 1)),
+    );
   });
 
   test('offers only PLY, matching what demo mode enforces', async ({ page }) => {
