@@ -10,6 +10,7 @@ import { loadFrozenDemo, type FrozenDemoBundle } from '../../lib/frozen-demo';
 import { toResultViewModel, type ResultViewModel } from '../../lib/result-view-model';
 import { Button } from '../ui/button';
 import { JudgeDemoHeader } from './judge-demo-header';
+import { LegacyAssessmentNotice } from './legacy-assessment-notice';
 import { ModeBadge } from './mode-badge';
 import { ProvenancePanel } from './provenance-panel';
 import { TreeResultTable } from './tree-result-table';
@@ -42,6 +43,9 @@ export async function resolveFrozenDemoLoad(
  */
 export function uploadErrorMessageTh(error: unknown): string {
   const status = error instanceof DemoApiError ? error.status : 0;
+  if (status >= 200 && status < 300) {
+    return 'ข้อมูลผลวิเคราะห์ไม่ผ่านการตรวจสอบ จึงไม่แสดงผลลัพธ์ — โปรดลองอีกครั้งหรือแจ้งผู้ดูแลระบบ';
+  }
   if (status === 413) return 'ไฟล์ใหญ่หรือมีจุดมากเกินกว่าที่เซิร์ฟเวอร์เดโมรับได้';
   if (status === 400) return 'เซิร์ฟเวอร์ปฏิเสธไฟล์นี้ — ตรวจว่าเป็น .ply ที่ header ถูกต้อง';
   if (status === 401) return 'โทเคนของรอบสาธิตหมดอายุแล้ว ต้องเปิดลิงก์จาก launcher ใหม่';
@@ -455,17 +459,20 @@ function ReliabilityPanel({
 function ResultSummary({ view }: { view: ResultViewModel }) {
   return (
     <>
-      <div className="mt-8 grid gap-3 sm:grid-cols-3">
+      <div className="mt-8">
+        <LegacyAssessmentNotice assessment={view.assessment} />
+      </div>
+      <div className="mt-3 grid gap-3 sm:grid-cols-3">
         <EvidenceMetric
           label={view.countsLabel.measured}
           value={number.format(view.counts.measured)}
         />
         <EvidenceMetric
-          label="Carbon stock estimate"
+          label="คาร์บอนที่รายงานไว้ (ชั่วคราว)"
           value={`${number.format(view.totalCarbonKg)} kg C`}
         />
         <EvidenceMetric
-          label="CO₂e estimate"
+          label="CO₂e ที่รายงานไว้ (ชั่วคราว)"
           value={`${number.format(view.totalCo2eqKg)} kg CO₂e`}
         />
       </div>
@@ -487,7 +494,7 @@ function ResultSummary({ view }: { view: ResultViewModel }) {
             </div>
             <div className="flex gap-2">
               <dt className="font-medium text-forest-ink">{view.countsLabel.measured}</dt>
-              <dd>ต้นที่วัดขนาดและความสูงสำเร็จ</dd>
+              <dd>ต้นที่มีแถวผลในรายงานเดิม ไม่ได้ยืนยันว่าทุกค่าผ่านเกณฑ์รายงาน</dd>
             </div>
             <div className="flex gap-2">
               <dt className="font-medium text-forest-ink">{view.countsLabel.excluded}</dt>

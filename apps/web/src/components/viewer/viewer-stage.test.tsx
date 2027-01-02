@@ -24,24 +24,20 @@ function render(props: { labelled: boolean; analysed?: boolean }) {
 }
 
 describe('ViewerStage — what it says about an unclassified cloud', () => {
-  it('promises the colouring the pipeline can now deliver', () => {
+  it('describes missing labels without promising an available backend', () => {
     const markup = render({ labelled: false });
 
-    expect(markup).toContain('ไฟล์นี้เก็บเฉพาะพิกัด');
-    // /upload/analyze returns segmented_cloud_id and the viewer swaps to that
-    // cloud, so offering to colour the picture is a promise the API keeps. It
-    // was not always: this note used to commit only to numbers.
-    expect(markup).toContain('ระบายสีให้');
+    expect(markup).toContain('ไฟล์นี้ไม่มีป้ายกำกับ');
+    expect(markup).toContain('backend ที่พร้อมใช้งาน');
+    expect(markup).not.toContain('ระบายสีให้');
   });
 
   it('still tells the truth when analysis ran but no cloud came back', () => {
-    // segmented_cloud_id can be null, and the fetch can fail. The numbers are
-    // valid either way, so this branch stays: it credits the separation to the
-    // figures rather than to a picture that did not change.
+    // A completed request can have no usable segments or no downloadable cloud.
     const markup = render({ labelled: false, analysed: true });
 
-    expect(markup).toContain('ระบบแยกลำต้นกับใบไปแล้ว');
-    expect(markup).toContain('ตัวเลขทางขวา');
+    expect(markup).toContain('มีผลวิเคราะห์แล้ว');
+    expect(markup).not.toContain('ระบบแยกลำต้นกับใบไปแล้ว');
     expect(markup).toContain('ยังเป็นสีเดียว');
   });
 

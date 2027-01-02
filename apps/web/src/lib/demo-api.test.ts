@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createDemoApiClient, DemoApiError } from './demo-api';
 import type { RuntimeCredentials } from './demo-runtime';
+import fixtures from '../../../../contracts/fixtures/legacy-analysis-v1.json';
 
 const credentials: RuntimeCredentials = {
   endpoint: 'https://green-tree.trycloudflare.com',
@@ -71,9 +72,8 @@ describe('createDemoApiClient().analyze', () => {
       readonly upload = { onload: null as (() => void) | null };
       status = 200;
       responseText = JSON.stringify({
-        metadata: { pipeline_version: 'tlsep-v1' },
-        summary: {},
-        trees: [],
+        ...fixtures.base,
+        metadata: { ...fixtures.base.metadata, pipeline_version: 'tlsep-v1' },
       });
       onload: (() => void) | null = null;
       onerror: (() => void) | null = null;
@@ -126,5 +126,22 @@ describe('createDemoApiClient().analyze', () => {
     await expect(
       createDemoApiClient(credentials).analyze(new File(['x'], 'plot.ply'), () => undefined),
     ).rejects.not.toThrow(credentials.token);
+  });
+
+  it.each(['{}', 'null', JSON.stringify({
+    ...fixtures.base, summary: { ...fixtures.base.summary, total_trees: 99 },
+  })])('rejects malformed successful XHR responses', async (responseText) => {
+    class InvalidResponse {
+      readonly upload = { onload: null as (() => void) | null };
+      status = 200;
+      responseText = responseText;
+      onload: (() => void) | null = null;
+      open() {}
+      setRequestHeader() {}
+      send() { this.onload?.(); }
+    }
+    vi.stubGlobal('XMLHttpRequest', InvalidResponse);
+    await expect(createDemoApiClient(credentials).analyze(new File(['x'], 'plot.ply'), () => {}))
+      .rejects.toThrow('Analysis response was invalid.');
   });
 });

@@ -95,6 +95,14 @@ describe('DemoShell live mode', () => {
 });
 
 describe('uploadErrorMessageTh', () => {
+  it.each([200, 201, 204, 299])('identifies invalid results after HTTP %s without exposing response detail', (status) => {
+    const message = uploadErrorMessageTh(new DemoApiError(status, 'PRIVATE_OPERATOR_PATH'));
+    expect(message).toContain('ข้อมูลผลวิเคราะห์ไม่ผ่านการตรวจสอบ');
+    expect(message).toContain('ไม่แสดงผลลัพธ์');
+    expect(message).not.toContain('ติดต่อบริการวิเคราะห์ไม่ได้');
+    expect(message).not.toContain('PRIVATE_OPERATOR_PATH');
+  });
+
   it('tells the judge what to do about each failure the API can return', () => {
     expect(uploadErrorMessageTh(new DemoApiError(413, 'x'))).toContain('ใหญ่');
     expect(uploadErrorMessageTh(new DemoApiError(400, 'x'))).toContain('.ply');

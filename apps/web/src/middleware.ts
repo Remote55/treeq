@@ -14,16 +14,18 @@ type CookieSetItem = { name: string; value: string; options: CookieOptions };
 /**
  * Dashboard routes anyone may open.
  *
- * The 3D viewer is the page a judge is handed the laptop to try, and sending
- * them to a sign-up form first defeats the point of demonstrating anything. It
- * loads and renders a point cloud in the browser, and the analysis it can start
- * is guarded at the API by the demo token and its per-client rate limit - the
- * session was never what protected that route.
+ * The viewer and isolated-tree Run v2 are public demo surfaces. Sending a
+ * visitor to sign-up first defeats the launcher handoff flow. Analysis remains
+ * guarded by API demo-token/feature gates and its per-client rate limit; these
+ * pages do not expose account data.
  *
- * Exact matches only. `startsWith` here would open anything nested under the
- * viewer to the same exemption, including pages that do not exist yet.
+ * Exact matches only. `startsWith` here would open nested routes too, including
+ * pages that do not exist yet.
  */
-export const PUBLIC_DASHBOARD_ROUTES: ReadonlySet<string> = new Set(['/dashboard/viewer']);
+export const PUBLIC_DASHBOARD_ROUTES: ReadonlySet<string> = new Set([
+  '/dashboard/viewer',
+  '/dashboard/run-v2',
+]);
 
 export function isPublicDashboardRoute(pathname: string): boolean {
   return PUBLIC_DASHBOARD_ROUTES.has(pathname.replace(/\/+$/, '') || '/');

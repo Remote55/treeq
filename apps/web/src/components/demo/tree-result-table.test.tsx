@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
 import type { MeasuredRow, ResultViewModel } from '../../lib/result-view-model';
+import { toResultViewModel } from '../../lib/result-view-model';
 import { contrastRatio, tokenHex } from '../../test-support/wcag';
 import { TreeResultTable } from './tree-result-table';
 
@@ -47,18 +48,40 @@ describe('TreeResultTable', () => {
     expect(rowPositions).toEqual([...rowPositions].sort((a, b) => a - b));
   });
 
-  it('labels measured rows READY and excluded rows with their pipeline reason', () => {
+  it('labels measured rows REPORTED and excluded rows with their pipeline reason', () => {
     const markup = renderToStaticMarkup(<TreeResultTable view={view} />);
     const rows = markup.match(/<tr[^>]*>.*?<\/tr>/g) ?? [];
     const treeOne = rows.find((row) => row.includes('>1</th>'));
     const treeFour = rows.find((row) => row.includes('>4</th>'));
 
-    expect(markup.match(/READY/g)).toHaveLength(3);
+    expect(markup.match(/REPORTED/g)).toHaveLength(3);
+    expect(markup).not.toContain('READY');
     expect(markup.match(/EXCLUDED/g)).toHaveLength(2);
     expect(treeOne).toContain('ไม่รวมผล');
     expect(treeOne).toContain('วัดค่า DBH หรือความสูงไม่สำเร็จ');
     expect(treeFour).toContain('ไม่รวมผล');
     expect(treeFour).toContain('วัดค่า DBH หรือความสูงไม่สำเร็จ');
+  });
+
+  it('renders missing estimates explicitly while retaining reported zero values', () => {
+    const result = toResultViewModel({
+      summary: { total_trees: 3, total_carbon_kg: 0, total_co2eq_kg: 0 },
+      trees: [
+        { tree_id: 1, dbh_cm: 20, height_m: 12 },
+        { tree_id: 2, dbh_cm: 20, height_m: 12, carbon_kg: null, co2eq_kg: 0 },
+        { tree_id: 3, dbh_cm: 20, height_m: 12, carbon_kg: 0, co2eq_kg: null },
+      ],
+    });
+    const markup = renderToStaticMarkup(<TreeResultTable view={result} />);
+    const rows = markup.match(/<tr[^>]*>.*?<\/tr>/g) ?? [];
+    const valuesFor = (treeId: number) => {
+      const row = rows.find((item) => item.includes(`>${treeId}</th>`)) ?? '';
+      return [...row.matchAll(/<td[^>]*>(.*?)<\/td>/g)].map((match) => match[1]);
+    };
+
+    expect(valuesFor(1).slice(2, 4)).toEqual(['ไม่มีผล', 'ไม่มีผล']);
+    expect(valuesFor(2).slice(2, 4)).toEqual(['ไม่มีผล', '0.00']);
+    expect(valuesFor(3).slice(2, 4)).toEqual(['0.00', 'ไม่มีผล']);
   });
 
   it('keeps measurements tabular and confines the wide table to its own scroller', () => {
@@ -98,10 +121,10 @@ describe('TreeResultTable', () => {
     expect(cell).not.toContain('text-clay');
   });
 
-  it('uses the AA light-surface text token for the small READY status', () => {
+  it('uses the AA light-surface text token for the small REPORTED status', () => {
     const markup = renderToStaticMarkup(<TreeResultTable view={view} />);
     const measuredRow = (markup.match(/<tr[^>]*>.*?<\/tr>/g) ?? []).find((row) =>
-      row.includes('READY'),
+      row.includes('REPORTED'),
     );
 
     expect(measuredRow).toContain('text-canopy');
@@ -122,7 +145,7 @@ describe('TreeResultTable', () => {
 
     function statusToken(label: string): string {
       // The cell, not the innermost element: EXCLUDED's colour lives on the <td> so
-      // the badge and its reason share it, while READY's sits on its own <td>.
+      // the badge and its reason share it, while REPORTED's sits on its own <td>.
       // Asking the cell works for both and matches what the reader actually sees.
       const cell = markup.match(
         new RegExp(`<td class="([^"]*)"[^>]*>(?:(?!</td>).)*${label}`),
@@ -138,7 +161,7 @@ describe('TreeResultTable', () => {
     // The excluded row tints itself; the measured row inherits the card surface.
     expect(excludedRow).toContain('bg-gallery-ivory');
 
-    expect(contrastRatio(tokenHex(statusToken('READY')), tokenHex('paper'))).toBeGreaterThanOrEqual(
+    expect(contrastRatio(tokenHex(statusToken('REPORTED')), tokenHex('paper'))).toBeGreaterThanOrEqual(
       4.5,
     );
     expect(
@@ -147,7 +170,7 @@ describe('TreeResultTable', () => {
   });
 });
 
-describe('rows the pipeline was less sure about', () => {
+describe('rows with diagnostics', () => {
   /**
    * The pipeline computes a fit quality for every stem and a second carbon
    * estimate for every tree, and the table showed neither. Every row read
@@ -161,14 +184,15 @@ describe('rows the pipeline was less sure about', () => {
     };
   }
 
-  it('says READY when the fit was clean and the models agree', () => {
+  it('reports values without calling them ready or accurate when fit is high and models agree', () => {
     const markup = renderToStaticMarkup(
       <TreeResultTable
         view={viewWith({ dbhFitQuality: 0.99, methodDisagreement: 0.14 })}
       />,
     );
 
-    expect(markup).toContain('READY');
+    expect(markup).toContain('REPORTED');
+    expect(markup).not.toContain('READY');
     expect(markup).not.toContain('CHECK');
   });
 
@@ -197,7 +221,8 @@ describe('rows the pipeline was less sure about', () => {
       />,
     );
 
-    expect(markup).toContain('READY');
+    expect(markup).toContain('REPORTED');
+    expect(markup).not.toContain('READY');
     expect(markup).not.toContain('CHECK');
   });
 });

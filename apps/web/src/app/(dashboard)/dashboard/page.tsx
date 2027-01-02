@@ -56,6 +56,25 @@ export default async function DashboardPage() {
             </span>
           </Link>
 
+          <Link
+            href="/dashboard/run-v2"
+            className="group rounded-xl border border-amber-300/60 bg-amber-50/50 p-6 transition-all hover:border-amber-500/70 hover:shadow-md dark:border-amber-900 dark:bg-amber-950/20"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold">Run v2 · ต้นไม้เดี่ยว</h2>
+              <span className="rounded-full bg-amber-200/70 px-2.5 py-0.5 text-xs font-medium text-amber-950 dark:bg-amber-900 dark:text-amber-100">
+                ทดลอง
+              </span>
+            </div>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              ส่งไฟล์ PLY พร้อมประกาศหน่วยและ datum เพื่อรับรายงานที่ผูกกับ provenance
+              DBH/extent ยัง provisional; height อาจถูกปฏิเสธ และ biomass/carbon ยังไม่รองรับ
+            </p>
+            <span className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-primary transition-all group-hover:gap-2">
+              เปิดพื้นที่ทดลอง <span aria-hidden>→</span>
+            </span>
+          </Link>
+
           {/* The map card lived here. The supervisor asked for the map to be
               taken down until it is finished, so the route is gone and this
               card with it; the feature is listed under อยู่ในแผนถัดไป below. */}

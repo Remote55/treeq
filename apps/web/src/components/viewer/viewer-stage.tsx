@@ -46,26 +46,19 @@ export function ViewerStage({
       />
 
       <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        {/* The legend names three classes. Showing it over a raw scan would
-            advertise a separation that has not been computed. The two notes
-            below are split because the honest answer changes once the pipeline
-            has run: the separation does happen, but /upload/analyze returns
-            metadata, summary and trees - no point cloud - so this picture is
-            still the file the browser parsed and cannot be recoloured from the
-            result. Saying "press analyse and it will colour in" was a promise
-            the API cannot keep. */}
+        {/* A completed request does not prove that a labelled cloud was produced
+            or downloaded. Describe the visible file, not an assumed stage. */}
         {labelled ? (
           <PointCloudLegend />
         ) : analysed ? (
           <p className="max-w-2xl text-xs leading-relaxed text-lichen">
-            ระบบแยกลำต้นกับใบไปแล้วในขั้นตอนคำนวณ — ผลอยู่ในตัวเลขทางขวา
-            ส่วนภาพนี้ยังเป็นไฟล์ที่เบราว์เซอร์อ่านตอนคุณเปิด จึงยังเป็นสีเดียว
+            มีผลวิเคราะห์แล้ว แต่ภาพนี้ยังไม่มีป้ายกำกับลำต้น ใบ และพื้นดิน จึงยังเป็นสีเดียว
+            ตรวจรายละเอียดการคำนวณและข้อจำกัดในผลวิเคราะห์
           </p>
         ) : (
           <p className="max-w-2xl text-xs leading-relaxed text-lichen">
-            ไฟล์นี้เก็บเฉพาะพิกัด ยังไม่มีข้อมูลแยกลำต้น ใบ และพื้นดิน จึงแสดงเป็นสีเดียว —
-            กด <span className="font-semibold text-paper">วิเคราะห์คาร์บอน</span>{' '}
-            เพื่อให้ระบบแยกและระบายสีให้
+            ไฟล์นี้ไม่มีป้ายกำกับลำต้น ใบ และพื้นดิน จึงแสดงเป็นสีเดียว
+            การวิเคราะห์เพิ่มเติมต้องเชื่อมต่อกับ backend ที่พร้อมใช้งาน
           </p>
         )}
         <p className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-lichen">

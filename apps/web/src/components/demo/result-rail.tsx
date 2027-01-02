@@ -1,4 +1,5 @@
 import type { ResultViewModel } from '../../lib/result-view-model';
+import { LegacyAssessmentNotice } from './legacy-assessment-notice';
 
 export interface ResultRailProps {
   view: ResultViewModel;
@@ -53,9 +54,12 @@ export function ResultRail({ view, modeLabel, integrity }: ResultRailProps) {
         {SUBHEADING[integrity]}
       </p>
 
-      <div className="mt-5 rounded-xl bg-lichen p-[1.125rem]">
-        <p className="text-xs font-medium text-deep-forest">CO₂ เทียบเท่า</p>
-        <p className="mt-1 text-3xl font-semibold tabular-nums">
+      <div className="mt-5">
+        <LegacyAssessmentNotice assessment={view.assessment} />
+      </div>
+      <div className="mt-3 rounded-xl bg-lichen/50 p-[1.125rem]">
+        <p className="text-xs font-medium text-deep-forest">CO₂e ที่รายงานไว้ (ชั่วคราว)</p>
+        <p className="mt-1 text-xl font-semibold tabular-nums">
           {co2e.format(view.totalCo2eqKg / 1000)} tCO₂e
         </p>
         <p className="mt-2 font-mono text-[0.625rem] uppercase tracking-wide text-canopy">
@@ -65,13 +69,13 @@ export function ResultRail({ view, modeLabel, integrity }: ResultRailProps) {
 
       <dl className="mt-3">
         <MetricRow
-          label="คาร์บอนรวม"
-          note="ผลรวมจากต้นไม้ที่คำนวณสำเร็จ"
+          label="คาร์บอนที่รายงานไว้"
+          note="ยอดเดิมจาก pipeline ยังไม่ใช่ผลหลัก"
           value={`${carbon.format(view.totalCarbonKg)} kg`}
         />
         <MetricRow
           label={view.countsLabel.measured}
-          note="ต้นไม้ที่ผ่านการประเมินโครงสร้างทางเรขาคณิตสำเร็จ"
+          note="ต้นที่มีแถวผลในรายงานเดิม ไม่ใช่จำนวนที่ผ่านเกณฑ์ทุกค่า"
           value={`${view.counts.measured.toLocaleString()} ต้น`}
         />
         {diagnosticsAvailable ? (
@@ -88,7 +92,7 @@ export function ResultRail({ view, modeLabel, integrity }: ResultRailProps) {
                 keeps the writer's sentence and its actual cause. */}
             <MetricRow
               label={view.countsLabel.excluded}
-              note="ข้อมูลที่วัดค่า DBH หรือความสูงไม่สำเร็จ และไม่ถูกนำไปคำนวณยอดคาร์บอนสุทธิ"
+              note="ข้อมูลที่วัดค่า DBH หรือความสูงไม่สำเร็จ และไม่ถูกนำไปคำนวณยอดคาร์บอนที่รายงานไว้"
               value={`${view.counts.excluded?.toLocaleString()} ต้น`}
             />
           </>

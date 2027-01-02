@@ -11,6 +11,7 @@ import {
   isApiConfigured,
   type AnalyzeResponse,
 } from '@/lib/api';
+import { AnalysisContractError } from '@/lib/analysis-contract';
 import { consumeRuntimeHandoff } from '@/lib/demo-runtime';
 import {
   headerMismatchNote,
@@ -39,11 +40,8 @@ export default function ViewerPage() {
   const [loaded, setLoaded] = useState<PointCloud | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [headerNote, setHeaderNote] = useState<string | null>(null);
-  // Naming the species replaces an assumed wood density with a measured one.
-  // Against the 65 destructively weighed reference trees that assumption is
-  // about half the carbon error, so this is the cheapest accuracy the product
-  // has: one field. The pipeline has accepted a species since it was written;
-  // nothing had ever offered the user a way to give one.
+  // A species selects a catalogue density estimate; it does not measure this
+  // tree's density or guarantee a particular improvement in carbon accuracy.
   const [species, setSpecies] = useState<string | null>(null);
   const [speciesOptions, setSpeciesOptions] = useState<SpeciesOption[]>([]);
   const [fileName, setFileName] = useState<string | null>(null);
@@ -62,6 +60,19 @@ export default function ViewerPage() {
   const [analysedCloud, setAnalysedCloud] = useState<PointCloud | null>(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
+  const generationRef = useRef(0);
+  const analysisControllerRef = useRef<AbortController | null>(null);
+
+  // Abort saves work when the transport supports it. The generation check is
+  // still required: a response or file read may finish after cancellation.
+  const invalidatePending = useCallback(() => {
+    generationRef.current += 1;
+    analysisControllerRef.current?.abort();
+    analysisControllerRef.current = null;
+    return generationRef.current;
+  }, []);
+
+  useEffect(() => () => { invalidatePending(); }, [invalidatePending]);
 
   // Whether a backend is reachable is a browser fact, not a build fact, so it
   // cannot be read during render without the server and the client disagreeing
@@ -88,6 +99,12 @@ export default function ViewerPage() {
   );
 
   const loadFile = useCallback(async (f: File) => {
+    const generation = invalidatePending();
+    setAnalyzing(false);
+    setIsLoading(false);
+    setAnalysis(null);
+    setAnalyzeError(null);
+    setAnalysedCloud(null);
     // Checked before the file is read. The size is known from the picker, so
     // an over-limit scan never has to be pulled into memory to be refused —
     // which is what used to happen, followed by an upload and a 413.
@@ -98,12 +115,13 @@ export default function ViewerPage() {
     }
     setIsLoading(true);
     setError(null);
-    setAnalysis(null);
-    setAnalyzeError(null);
-    setAnalysedCloud(null);
+    // Keep the previous preview visible while reading, but it cannot be sent
+    // for analysis as if it were the newly selected file.
+    setFile(null);
     setHeaderNote(null);
     try {
       const buffer = await f.arrayBuffer();
+      if (generationRef.current !== generation) return;
       const cloud = parsePly(buffer);
       const trueCount = cloud.classes.length;
       const tooMany = rejectCloudAfterParsing(trueCount, cloud.declaredCount);
@@ -117,11 +135,12 @@ export default function ViewerPage() {
       setFile(f);
       setFileName(f.name);
     } catch (err) {
+      if (generationRef.current !== generation) return;
       setError(`อ่านไฟล์ไม่สำเร็จ: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
-      setIsLoading(false);
+      if (generationRef.current === generation) setIsLoading(false);
     }
-  }, []);
+  }, [invalidatePending]);
 
   const onDrop = useCallback(
     (e: React.DragEvent) => {
@@ -134,6 +153,9 @@ export default function ViewerPage() {
   );
 
   const resetToDemo = useCallback(() => {
+    invalidatePending();
+    setAnalyzing(false);
+    setIsLoading(false);
     setLoaded(null);
     setFile(null);
     setFileName(null);
@@ -141,8 +163,9 @@ export default function ViewerPage() {
     setAnalysis(null);
     setAnalyzeError(null);
     setAnalysedCloud(null);
+    setHeaderNote(null);
     if (inputRef.current) inputRef.current.value = '';
-  }, []);
+  }, [invalidatePending]);
 
   useEffect(() => {
     // Best effort. A backend that cannot list species still measures trees, and
@@ -159,11 +182,18 @@ export default function ViewerPage() {
   }, []);
 
   const runAnalysis = useCallback(async () => {
-    if (!file) return;
+    if (!file || isLoading) return;
+    const generation = invalidatePending();
+    const controller = new AbortController();
+    analysisControllerRef.current = controller;
+    const stillCurrent = () => generationRef.current === generation && !controller.signal.aborted;
     setAnalyzing(true);
     setAnalyzeError(null);
+    setAnalysis(null);
+    setAnalysedCloud(null);
     try {
-      const result = await analyzePointCloud(file, species);
+      const result = await analyzePointCloud(file, species, controller.signal);
+      if (!stillCurrent()) return;
       setAnalysis(result);
 
       // Swap the picture for the pipeline's own classification. Failing to get
@@ -172,15 +202,19 @@ export default function ViewerPage() {
       // cloud and keeps describing what it is actually showing.
       if (result.segmented_cloud_id) {
         try {
-          const buffer = await fetchSegmentedCloud(result.segmented_cloud_id);
+          const buffer = await fetchSegmentedCloud(result.segmented_cloud_id, controller.signal);
+          if (!stillCurrent()) return;
           const parsed = decimate(parsePly(buffer), MAX_POINTS);
           if (parsed.classes.length > 0) setAnalysedCloud(parsed);
         } catch {
-          setAnalysedCloud(null);
+          if (stillCurrent()) setAnalysedCloud(null);
         }
       }
     } catch (err) {
-      if (err instanceof ApiError) {
+      if (!stillCurrent()) return;
+      if (err instanceof AnalysisContractError) {
+        setAnalyzeError('ข้อมูลผลวิเคราะห์ไม่ผ่านการตรวจสอบ จึงไม่แสดงผลลัพธ์ — โปรดลองอีกครั้งหรือแจ้งผู้ดูแลระบบ');
+      } else if (err instanceof ApiError) {
         const detail = `(${err.status}) ${(err.body as { detail?: string })?.detail ?? err.statusText}`;
         setAnalyzeError(`วิเคราะห์ไม่สำเร็จ: ${detail}`);
       } else {
@@ -195,9 +229,12 @@ export default function ViewerPage() {
         );
       }
     } finally {
-      setAnalyzing(false);
+      if (stillCurrent()) {
+        setAnalyzing(false);
+        analysisControllerRef.current = null;
+      }
     }
-  }, [file, species]);
+  }, [file, species, isLoading, invalidatePending]);
 
   return (
     <>
@@ -364,18 +401,14 @@ export default function ViewerPage() {
                 <CardDescription>
                   {apiReady
                     ? 'ส่งไฟล์นี้เข้า backend → รัน pipeline (ground → tree → wood/leaf → QSM → allometric) → คืนค่าประมาณการคาร์บอนพร้อม provenance'
-                    : 'หน้านี้แยกกลุ่มจุดเป็นลำต้น / ใบ / พื้นดิน ในเบราว์เซอร์ได้เอง แต่การคำนวณคาร์บอนต้องรัน pipeline บน backend ซึ่งตอนนี้ยังไม่มี deployment สาธารณะ'}
+                    : 'หน้านี้แสดง point cloud และป้ายกำกับลำต้น / ใบ / พื้นดินที่มีอยู่ในไฟล์ การแยกกลุ่มจุดใหม่และคำนวณคาร์บอนต้องเชื่อมต่อ backend'}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-5">
                 {apiReady ? (
                   <>
-                    {/* One field, and it is the largest accuracy gain the
-                        product has. Wood density is otherwise assumed, and
-                        against the 65 destructively weighed reference trees
-                        that assumption is about half the carbon error. Left
-                        optional because not knowing is legitimate — the result
-                        then says the density was assumed. */}
+                    {/* Keep unknown species available; a catalogue density is
+                        an estimate, not a measurement of the uploaded tree. */}
                     {speciesOptions.length > 0 ? (
                       <div className="space-y-1.5">
                         <label
@@ -387,11 +420,18 @@ export default function ViewerPage() {
                         <select
                           id="species-select"
                           value={species ?? ''}
-                          onChange={(e) => setSpecies(e.target.value || null)}
-                          disabled={analyzing}
+                          onChange={(e) => {
+                            invalidatePending();
+                            setSpecies(e.target.value || null);
+                            setAnalyzing(false);
+                            setAnalysis(null);
+                            setAnalyzeError(null);
+                            setAnalysedCloud(null);
+                          }}
+                          disabled={analyzing || isLoading}
                           className="w-full max-w-sm rounded-lg border border-hairline bg-paper px-3 py-2 text-sm"
                         >
-                          <option value="">ไม่ทราบ — ใช้ความหนาแน่นมาตรฐาน</option>
+                          <option value="">ไม่ทราบ — ใช้ค่าสมมติความหนาแน่นไม้</option>
                           {speciesOptions.map((option) => (
                             <option key={option.name_sci} value={option.name_sci}>
                               {option.name_th} ({option.name_sci}) ·{' '}
@@ -400,13 +440,13 @@ export default function ViewerPage() {
                           ))}
                         </select>
                         <p className="text-xs text-forest-ink/70">
-                          ระบุชนิดไม้ช่วยลดความคลาดเคลื่อนของคาร์บอนได้ราวครึ่งหนึ่ง
-                          เพราะได้ความหนาแน่นไม้จริงแทนค่าสมมติ
+                          ใช้ชนิดไม้เพื่อเลือกค่าความหนาแน่นจากข้อมูลอ้างอิง
+                          ค่านี้เป็นค่าประมาณ ไม่ใช่การวัดความหนาแน่นของต้นที่อัปโหลด
                         </p>
                       </div>
                     ) : null}
 
-                    <Button type="button" onClick={runAnalysis} disabled={analyzing}>
+                    <Button type="button" onClick={runAnalysis} disabled={analyzing || isLoading || !file}>
                       {analyzing ? 'กำลังวิเคราะห์… (อาจใช้เวลาสักครู่)' : 'วิเคราะห์คาร์บอน'}
                     </Button>
 
@@ -422,9 +462,9 @@ export default function ViewerPage() {
                       ยังไม่มี backend เชื่อมต่ออยู่ — วิเคราะห์คาร์บอนจากไฟล์นี้ไม่ได้
                     </p>
                     <p className="mt-1 text-sm text-canopy">
-                      การแยกลำต้น / ใบ / พื้นดิน ที่เห็นด้านบนทำในเบราว์เซอร์ ส่วนการคำนวณคาร์บอน
-                      ต้องรัน pipeline ทั้งเส้น (ground → tree → wood/leaf → QSM → allometric)
-                      ซึ่งยังไม่มี deployment สาธารณะ
+                      สีลำต้น / ใบ / พื้นดินด้านบนแสดงตามป้ายกำกับที่มีอยู่ในไฟล์
+                      หากไฟล์ไม่มีป้ายกำกับ ระบบจะแสดงเป็นข้อมูลที่ยังไม่จำแนก
+                      การแยกกลุ่มจุดใหม่และคำนวณคาร์บอนต้องรัน pipeline บน backend
                     </p>
                     <p className="mt-3 text-sm text-canopy">
                       ผลที่ตรวจสอบแล้วดูได้ที่{' '}
@@ -472,9 +512,19 @@ export default function ViewerPage() {
                           </dd>
                         </div>
                         <div>
-                          <dt className="text-canopy">Normalized XYZ input SHA-256</dt>
+                          <dt className="text-canopy">Analysed XYZ SHA-256 (ก่อนปรับความสูง)</dt>
                           <dd className="font-mono text-xs">
                             {analysis.metadata.input_sha256.slice(0, 12)}…
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-canopy">จุดที่ใช้วิเคราะห์ / จุดต้นทาง</dt>
+                          <dd className="font-mono text-xs">
+                            {analysis.metadata.n_input_points.toLocaleString()} /{' '}
+                            {analysis.metadata.n_source_points?.toLocaleString() ?? 'ไม่ได้บันทึก'}
+                            {analysis.metadata.analysed_point_fraction != null
+                              ? ` (${(analysis.metadata.analysed_point_fraction * 100).toFixed(2)}%)`
+                              : ''}
                           </dd>
                         </div>
                         <div>
@@ -499,9 +549,9 @@ export default function ViewerPage() {
                         </div>
                       </dl>
                       <p className="mt-4 text-xs leading-relaxed text-canopy">
-                        Provenance นี้ผูกกับ input ที่ส่งเข้า analysis backend ส่วนภาพ 3D
-                        ด้านบนอ่านจากไฟล์ที่อัปโหลดในเบราว์เซอร์ และยังไม่ได้ตรวจว่า hash
-                        ตรงกันด้วยขั้นตอน normalized XYZ เดียวกัน
+                        แฮชนี้ระบุ array XYZ ที่ใช้วิเคราะห์ก่อนปรับความสูง ด้วยรูปแบบ float64
+                        little-endian ไม่ใช่แฮชไฟล์ต้นฉบับ และยังไม่ได้เทียบแฮชกับข้อมูลภาพ 3D
+                        ที่เบราว์เซอร์อ่าน
                       </p>
                     </div>
 

@@ -13,7 +13,7 @@ const metadata = {
   evidence_status: 'baseline',
   candidate_status: 'candidate_not_evaluated',
   n_input_points: 1000,
-  status: 'ok',
+  status: 'ok' as const,
 };
 
 describe('evidence labels', () => {

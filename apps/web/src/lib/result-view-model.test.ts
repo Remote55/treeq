@@ -119,6 +119,25 @@ describe("toResultViewModel", () => {
 });
 
 describe("measured rows", () => {
+  it("keeps absent and null carbon estimates distinct from an actual zero", () => {
+    const vm = toResultViewModel({
+      ...LEGACY_RESPONSE,
+      trees: [
+        { tree_id: 1, dbh_cm: 20, height_m: 12 },
+        { tree_id: 2, dbh_cm: 20, height_m: 12, carbon_kg: null, co2eq_kg: null },
+        { tree_id: 3, dbh_cm: 20, height_m: 12, carbon_kg: 0, co2eq_kg: 0 },
+        { tree_id: 4, dbh_cm: 20, height_m: 12, carbon_kg: null, co2eq_kg: 47.5 },
+      ],
+    });
+
+    expect(vm.measuredRows.map(({ carbonKg, co2eqKg }) => ({ carbonKg, co2eqKg }))).toEqual([
+      { carbonKg: null, co2eqKg: null },
+      { carbonKg: null, co2eqKg: null },
+      { carbonKg: 0, co2eqKg: 0 },
+      { carbonKg: null, co2eqKg: 47.5 },
+    ]);
+  });
+
   it("exposes one row per measured tree, keeping the pipeline's own ids", () => {
     const vm = toResultViewModel({
       ...RESPONSE_WITH_DIAGNOSTICS,

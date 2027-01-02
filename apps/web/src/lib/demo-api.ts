@@ -1,4 +1,5 @@
 import type { AnalyzeResponse } from './api';
+import { parseAnalyzeResponse } from './analysis-contract';
 import type { RuntimeCredentials } from './demo-runtime';
 
 export type UploadPhase = 'uploading' | 'processing';
@@ -118,7 +119,7 @@ export function createDemoApiClient(credentials: RuntimeCredentials): DemoApiCli
             return;
           }
           try {
-            resolve(JSON.parse(xhr.responseText) as AnalyzeResponse);
+            resolve(parseAnalyzeResponse(JSON.parse(xhr.responseText)));
           } catch {
             reject(new DemoApiError(xhr.status, 'Analysis response was invalid.'));
           }

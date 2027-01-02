@@ -14,6 +14,8 @@
  * "diagnostics unavailable" rather than a number nobody computed.
  */
 import type { AnalyzeExcludedSegment, ExcludedReasonCode } from './api';
+import type { LegacyAssessment } from './generated/legacy-analysis-v1';
+import { buildLegacyAssessment } from './legacy-assessment';
 
 /**
  * Only the parts of a result this adapter reads. Keeping it structural lets the
@@ -21,6 +23,7 @@ import type { AnalyzeExcludedSegment, ExcludedReasonCode } from './api';
  * type having to carry metadata the workspace never renders.
  */
 export interface ResultForView {
+  metadata?: { status: string };
   summary: {
     total_trees: number;
     total_carbon_kg: number;
@@ -29,7 +32,7 @@ export interface ResultForView {
     measured_trees?: number | null;
     excluded_trees?: number | null;
   };
-  diagnostics?: { excluded_segments?: AnalyzeExcludedSegment[] } | null;
+  diagnostics?: { excluded_segments?: AnalyzeExcludedSegment[] | null } | null;
   trees?: Array<{
     tree_id: number;
     dbh_cm: number;
@@ -71,8 +74,9 @@ export interface MeasuredRow {
   treeId: number;
   dbhCm: number;
   heightM: number;
-  carbonKg: number;
-  co2eqKg: number;
+  /** Null means this quantity was not reported; an actual zero stays zero. */
+  carbonKg: number | null;
+  co2eqKg: number | null;
   /**
    * How much of the breast-height slice the fitted circle explains. Null for
    * results from a pipeline version that did not report it.
@@ -86,10 +90,12 @@ export interface MeasuredRow {
   methodDisagreement: number | null;
 }
 
-/** Below this the circle fit found the stem hard, and the row should say so. */
+/** A display threshold for a fit diagnostic, not a per-tree accuracy estimate. */
 export const FIT_QUALITY_UNCERTAIN = 0.9;
 
 export interface ResultViewModel {
+  /** Null if execution was not recorded; this is not a new scientific RunReport. */
+  assessment?: LegacyAssessment | null;
   counts: { detected: number | null; measured: number; excluded: number | null };
   countsLabel: typeof COUNT_LABELS_TH;
   diagnosticsStatus: 'available' | 'unavailable';
@@ -102,6 +108,11 @@ export interface ResultViewModel {
 }
 
 export function toResultViewModel(response: ResultForView): ResultViewModel {
+  const assessment = response.metadata?.status === 'ok' ? buildLegacyAssessment({
+    metadata: response.metadata,
+    trees: response.trees ?? [],
+    diagnostics: response.diagnostics,
+  }) : null;
   const summary = response.summary;
   const measured = summary.measured_trees ?? summary.total_trees;
   const detected = summary.detected_trees ?? null;
@@ -111,8 +122,8 @@ export function toResultViewModel(response: ResultForView): ResultViewModel {
     treeId: tree.tree_id,
     dbhCm: tree.dbh_cm,
     heightM: tree.height_m,
-    carbonKg: tree.carbon_kg ?? 0,
-    co2eqKg: tree.co2eq_kg ?? 0,
+    carbonKg: tree.carbon_kg ?? null,
+    co2eqKg: tree.co2eq_kg ?? null,
     dbhFitQuality: tree.dbh_fit_quality ?? null,
     co2eqVolumeRouteKg: tree.co2eq_volume_route_kg ?? null,
     methodDisagreement: tree.method_disagreement ?? null,
@@ -130,6 +141,7 @@ export function toResultViewModel(response: ResultForView): ResultViewModel {
 
   if (!reconciles) {
     return {
+      assessment,
       counts: { detected: null, measured, excluded: null },
       countsLabel: COUNT_LABELS_TH,
       diagnosticsStatus: 'unavailable',
@@ -142,6 +154,7 @@ export function toResultViewModel(response: ResultForView): ResultViewModel {
   }
 
   return {
+    assessment,
     counts: { detected, measured, excluded },
     countsLabel: COUNT_LABELS_TH,
     diagnosticsStatus: 'available',

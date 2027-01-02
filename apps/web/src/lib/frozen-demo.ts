@@ -214,7 +214,7 @@ function parseResult(value: unknown): FrozenDemoResult {
     typeof value.metadata.git_commit !== 'string' ||
     typeof value.metadata.git_dirty !== 'boolean' ||
     typeof value.metadata.pipeline_version !== 'string' ||
-    typeof value.metadata.status !== 'string' ||
+    value.metadata.status !== 'ok' ||
     typeof value.metadata.wood_leaf_backend !== 'string' ||
     !isRecord(value.summary) ||
     typeof value.summary.total_carbon_kg !== 'number' ||
