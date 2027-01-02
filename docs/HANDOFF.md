@@ -158,15 +158,15 @@
 |---|---|---|---|
 | `SUPABASE_URL` | All 3 .env | Supabase Dashboard → Settings → API | ✅ Set |
 | `SUPABASE_ANON_KEY` (`sb_publishable_*`) | services/api + apps/web | Same as above | ✅ Set |
-| `SUPABASE_SERVICE_KEY` (`sb_secret_*`) | services/api + services/ml | Same as above | ⚠️ **ROTATE** (exposed in chat) |
-| `DATABASE_URL` (pooler URI) | services/api | Connect → Session pooler | ✅ Set |
+| `SUPABASE_SERVICE_KEY` (`sb_secret_*`) | services/api + services/ml | Same as above | Leaked key deleted 2 Jan 2027. No code calls it, so create a new one only when something needs it |
+| `DATABASE_URL` (pooler URI) | services/api | Connect → Session pooler | Not used, the API has no database. The password was reset 2 Jan 2027, so any saved URI is dead |
 | `JWT_SECRET` (legacy) | services/api | Generated random | ✅ Set (dev value) |
 | `RUNPOD_API_KEY` | services/api | RunPod dashboard | ⏳ Phase 2 |
 | `HF_TOKEN` | services/ml | huggingface.co/settings/tokens | ⏳ When training |
 | `WANDB_API_KEY` | services/ml | wandb.ai/authorize | ⏳ When training |
 
 ### Critical Pending Actions
-1. **🚨 ROTATE service_role key** — exposed in chat. Reset at https://supabase.com/dashboard/project/umuszxwwwxyvqxwhlpxf/settings/api
+1. ~~Rotate service_role key~~ Done 2 Jan 2027: the leaked `sb_secret_*` key was deleted and the legacy `anon` and `service_role` keys were disabled
 2. Set `JWT_SECRET` to production value before deploy
 
 ---
@@ -485,7 +485,7 @@ Scopes: `web`, `mobile`, `api`, `ml`, `db`, `design`, `infra`, `proposal`, `task
 - 🔴 **Send Proposal v1 to advisor** (deadline: tomorrow 23 พ.ค.)
 - 🔴 Register on SIMs (https://www.nstda.or.th/sims)
 - 🔴 Answer 7 Open Questions in TASKS.md (team names, advisor info, etc.)
-- 🟠 Rotate service_role key (security)
+- ~~Rotate service_role key (security)~~ Done 2 Jan 2027
 
 ---
 
