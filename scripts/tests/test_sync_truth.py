@@ -1154,3 +1154,33 @@ def test_hand_written_plot_scores_match_the_exam(name: str):
     assert re.search(rf"{plots['trees_found']}\D+{plots['reference_trees']:,}", text)
     assert f"{plots['mean_f1_over_collections']:.2f}" in text
     assert f"{plots['tropical_collection_f1']:.2f}" in text
+
+
+def test_hand_written_tree_errors_match_the_cohorts():
+    """README's accuracy table is typed by hand and no check read it. When the
+    circle fit changed, every row was wrong and --check still said ok."""
+    validation = load_manifest(
+        Path("docs/evidence/core_demo_manifest.json"), repo_root=Path.cwd()
+    )["validation"]
+    demol, cameroon = validation["demol_65"], validation["cameroon_61"]
+    readme = Path("README.md").read_text(encoding="utf-8")
+    rows = (
+        (demol["gate_passed_trees"], demol["dbh_gate_applied_mae_cm"]),
+        (demol["trees"], demol["dbh_mae_cm"]),
+        (cameroon["gate_passed_trees"], cameroon["dbh_gate_applied_mae_cm"]),
+        (cameroon["trees_measured"], cameroon["dbh_mae_cm"]),
+    )
+
+    for trees, error in rows:
+        assert f"| {trees} | {error:.2f} " in readme, (trees, error)
+    for figure in (
+        demol["volume_mape_pct"],
+        cameroon["chave_route_b_ape_pct_median"],
+        cameroon["tver_route_b_ape_pct_median"],
+        cameroon["chave_route_a_ape_pct_median"],
+    ):
+        assert f"{figure:.1f}%" in readme, figure
+    assert f"| {validation['plot_for_instance']['trees_given_a_diameter']} |" in readme
+    claude = Path("CLAUDE.md").read_text(encoding="utf-8")
+    for error in (demol["dbh_gate_applied_mae_cm"], cameroon["dbh_gate_applied_mae_cm"]):
+        assert f"{error:.2f} " in claude, error
