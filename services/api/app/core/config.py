@@ -157,6 +157,12 @@ class Settings(BaseSettings):
     #: bucket — which throttles the whole world to RATE_LIMIT_UPLOAD together.
     TRUST_PROXY_HEADERS: bool = False
 
+    #: How many proxies of yours a request passes through. Only the last this
+    #: many entries of X-Forwarded-For were written by them; the caller can put
+    #: anything before those. Too low limits everyone behind the outer proxy
+    #: together, too high lets callers choose their own address.
+    TRUSTED_PROXY_HOPS: int = 1
+
 
 @lru_cache
 def get_settings() -> Settings:

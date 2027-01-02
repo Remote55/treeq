@@ -324,8 +324,28 @@ class TestWhoTheRateLimitCounts:
         """Without this every caller shares the proxy's address, so the limit
         applies to the whole world at once instead of to each caller."""
         monkeypatch.setattr(demo_security.settings, "TRUST_PROXY_HEADERS", True)
-        scope = _scope("10.0.0.1", [(b"x-forwarded-for", b"198.51.100.7, 10.0.0.1")])
+        scope = _scope("10.0.0.1", [(b"x-forwarded-for", b"198.51.100.7")])
         assert client_key(scope) == "198.51.100.7"
+
+    def test_behind_two_declared_proxies_the_outer_one_names_the_client(self, monkeypatch):
+        monkeypatch.setattr(demo_security.settings, "TRUST_PROXY_HEADERS", True)
+        monkeypatch.setattr(demo_security.settings, "TRUSTED_PROXY_HOPS", 2)
+        scope = _scope("10.0.0.1", [(b"x-forwarded-for", b"6.6.6.6, 198.51.100.7, 10.0.0.2")])
+        assert client_key(scope) == "198.51.100.7"
+
+    @pytest.mark.parametrize(
+        "headers",
+        [
+            [(b"x-forwarded-for", b"6.6.6.6, 198.51.100.7")],
+            [(b"x-forwarded-for", b"6.6.6.6"), (b"x-forwarded-for", b"198.51.100.7")],
+        ],
+        ids=["appended to the same header", "added as a second header"],
+    )
+    def test_what_the_caller_wrote_itself_is_not_believed(self, monkeypatch, headers):
+        """A proxy adds the address it saw after whatever the caller sent, so
+        reading the first entry gave a fresh budget to anyone who made one up."""
+        monkeypatch.setattr(demo_security.settings, "TRUST_PROXY_HEADERS", True)
+        assert client_key(_scope("10.0.0.1", headers)) == "198.51.100.7"
 
     def test_two_callers_behind_one_proxy_get_separate_budgets(self, monkeypatch):
         monkeypatch.setattr(demo_security.settings, "TRUST_PROXY_HEADERS", True)

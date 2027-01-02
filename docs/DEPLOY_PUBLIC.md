@@ -70,6 +70,7 @@ gated behind demo mode, which a public deployment turns off.
 | `TREEQ_DEMO_TOKEN` | unset | only read when demo mode is on |
 | `RATE_LIMIT_UPLOAD` | `5` (default) | per client per minute, on a route that runs a subprocess |
 | `TRUST_PROXY_HEADERS` | **`true`** | **set this.** Railway, Fly, HF Spaces and Cloudflare all terminate the connection, so the socket peer is the proxy — leave it off and every caller in the world shares one rate-limit bucket. Leave it **off** when nothing sits in front, because the header is caller-controlled and would otherwise be a free reset |
+| `TRUSTED_PROXY_HOPS` | `1` (default) | how many proxies you put in front. Each adds one address to the end of the header, and everything before those was written by the caller. Check it once after deploying: send a request with your own `X-Forwarded-For` and confirm the limit still applies |
 | `MAX_CONCURRENT_ANALYSES` | `2` (default) | analyses in flight at once, across all callers. The rate limit bounds how often ONE caller may ask; this bounds how much work exists. Raise only with the host's RAM in hand — each slot holds an upload in memory plus a pipeline subprocess |
 | `TREEQ_DEMO_MAX_UPLOAD_SIZE_MB` | `100` (default) | the effective cap in every mode; ingestion buffers about twice this |
 | `TREEQ_DEMO_MAX_POINTS` | `2_000_000` (default) | checked from the PLY header before any work starts |

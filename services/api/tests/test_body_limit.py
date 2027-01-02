@@ -20,6 +20,7 @@ from typing import Any
 import pytest
 
 from app.core.config import settings
+from app.core.demo_security import has_control_character, is_protected_path
 from app.main import app
 
 UPLOAD = "/api/v1/upload/analyze"
@@ -144,6 +145,35 @@ async def test_a_declared_oversize_body_is_refused_without_reading_any(bounded_p
 
     assert (seen.status, seen.reads) == (413, 0)
     assert seen.headers["access-control-allow-origin"] == ORIGIN
+
+
+@pytest.mark.parametrize("suffix", ["\n", "\r", "\x00", "\x7f"])
+@pytest.mark.asyncio
+async def test_a_control_character_in_the_path_does_not_go_round_the_guard(
+    bounded_path, monkeypatch, suffix
+):
+    """`%0A` after the path used to. A route regex ends in `$`, which also
+    matches before a final newline, so the route answered a path the guard did
+    not recognise: no token, no rate limit and no size cap."""
+    monkeypatch.setattr(settings, "RATE_LIMIT_UPLOAD", 0)
+
+    seen = await call(bounded_path + suffix, file_bytes=20 * MIB)
+
+    assert (seen.status, seen.reads) == (404, 0)
+
+
+def test_every_path_a_guarded_route_answers_is_one_the_guard_knows():
+    """Whatever spelling the router accepts, the guard has to accept too."""
+    guarded = [
+        route for route in app.routes if is_protected_path(getattr(route, "path", ""))
+    ]
+    assert len(guarded) >= 3
+
+    for route in guarded:
+        for extra in map(chr, range(256)):
+            path = route.path.replace("{cloud_id}", "x") + extra
+            if route.path_regex.match(path):
+                assert is_protected_path(path) or has_control_character(path), repr(path)
 
 
 @pytest.mark.parametrize(

@@ -43,6 +43,11 @@ def is_protected_path(path: str) -> bool:
     return path in _PROTECTED_PATHS or path.startswith(_PROTECTED_PREFIXES)
 
 
+def has_control_character(path: str) -> bool:
+    """Whether a decoded path holds a character no real path here has."""
+    return any(ord(character) < 0x20 or ord(character) == 0x7F for character in path)
+
+
 def _is_strong_hex_token(token: str) -> bool:
     if len(token) < 64 or len(token) % 2:
         return False
@@ -90,18 +95,23 @@ def client_key(scope: Scope) -> str:
 
     X-Forwarded-For fixes that and is caller-controlled, so it is only read when
     the operator states that a proxy is in front. Otherwise anyone could send a
-    fresh value per request and have no limit at all. The left-most entry is the
-    original client; a proxy appends, so entries to its right are hops.
+    fresh value per request and have no limit at all.
+
+    The same holds for the start of the header when there is a proxy: each one
+    adds the address it saw to the end of whatever it was sent. So the client is
+    counted from the right, one entry for each proxy the operator runs.
     """
     peer = str((scope.get("client") or ("unknown", 0))[0])
     if not settings.TRUST_PROXY_HEADERS:
         return peer
-    for key, value in scope.get("headers", []):
-        if key.lower() == b"x-forwarded-for":
-            first: str = value.decode("latin-1").split(",")[0].strip()
-            if first:
-                return first
-    return peer
+    seen = [
+        address.strip()
+        for key, value in scope.get("headers", [])
+        if key.lower() == b"x-forwarded-for"
+        for address in value.decode("latin-1").split(",")
+        if address.strip()
+    ]
+    return seen[-min(max(settings.TRUSTED_PROXY_HOPS, 1), len(seen))] if seen else peer
 
 
 def _refuse_declared_size(scope: Scope, max_body_bytes: int) -> JSONResponse | None:
@@ -192,6 +202,13 @@ class DemoGuardMiddleware:
             return
 
         path = scope.get("path", "")
+        # The guard compares paths exactly and the router does not: its regex
+        # ends in `$`, which also matches before a final newline, so "%0A" after
+        # an upload path reached the route and none of the checks below.
+        if has_control_character(path):
+            response = JSONResponse(status_code=404, content={"detail": "Not found"})
+            await response(scope, receive, send)
+            return
         if path == _RUN_V2_PATH and not (
             settings.TREEQ_DEMO_MODE and settings.TREEQ_RUN_V2_ENABLED
         ):
