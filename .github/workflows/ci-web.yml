@@ -110,7 +110,9 @@ jobs:
   # them locally, which is another way of saying they did not run.
   e2e:
     name: Browser Gates
-    runs-on: ubuntu-latest
+    # Not ubuntu-latest: that is now 26.04, and Playwright 1.60 cannot install
+    # Chromium there, so the gate died before running a single test.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
 
     steps:
